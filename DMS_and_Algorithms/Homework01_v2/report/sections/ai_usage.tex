@@ -1,0 +1,50 @@
+% =====================================================================
+\section*{Khai báo sử dụng công cụ AI}
+% =====================================================================
+
+Theo yêu cầu của đề bài, nhóm khai báo việc sử dụng công cụ AI như sau.
+
+\paragraph{Công cụ.} Claude Code (mô hình Claude Opus 5.5 của Anthropic), dùng trong trình soạn
+thảo VS Code.
+
+\paragraph{Dùng vào việc gì.}
+\begin{itemize}
+  \item Lập kế hoạch thực hiện bài tập và đề xuất bố cục báo cáo.
+  \item Soạn bản nháp lời văn cho cả ba bài, gồm các chứng minh và phần phân tích độ phức tạp.
+  \item Viết mã nguồn Python: các thuật toán khoảng cách soạn thảo, quay lui cho Subset Sum,
+        script sinh giả thuyết bằng Whisper, script thực nghiệm sinh hình và bảng, bộ kiểm thử.
+  \item Viết mã LaTeX theo định dạng LNCS (bố cục, hình TikZ, cây tìm kiếm).
+  \item Rà soát lỗi bản báo cáo và soạn nháp bảng phân công công việc theo đề nghị của trưởng nhóm.
+\end{itemize}
+
+\paragraph{Nguồn gốc các con số.} Các số đo (thời gian, bộ nhớ, số lỗi, số nút) không được gõ
+tay. Chúng được sinh tự động bởi \texttt{experiments/run\_all.py} (mã do AI hỗ trợ viết) khi chạy
+trên máy của nhóm, và được chèn vào bảng, hình và lời văn qua tệp \texttt{tables/numbers.tex}. Một
+số con số suy ra từ các số đo này được ghi trực tiếp trong lời văn, ví dụ số byte mỗi ô của bảng,
+ước lượng 14\,GB cho bản ghi 20\,000 từ, tỉ lệ ô có giá trị lớn hơn 256. Chạy lại \texttt{make all}
+sẽ sinh lại toàn bộ bảng và hình; thời gian đo có thể dao động giữa các lần chạy.
+
+\paragraph{Nhóm kiểm chứng.}
+\begin{itemize}
+  \item Đối chiếu kết quả của các thuật toán A2--A6 với thư viện độc lập \texttt{rapidfuzz}
+        (kiểm thử tự động, \texttt{make test}) trên 1008 cặp chuỗi (8 trường hợp biên và 1000 cặp
+        ngẫu nhiên), 300 cặp dãy từ và 500 câu thật chọn ngẫu nhiên; A1 được đối chiếu trên các
+        chuỗi dài không quá 6. Script thực nghiệm kiểm tra thêm trên toàn bộ \numNUtt{} câu, ở cả
+        mức từ và mức ký tự.
+  \item Các quyết định chính do nhóm đưa ra, không do AI tự chọn: dùng phương pháp quay lui cho
+        Bài~2; chọn bài toán tính WER trên LibriSpeech với hai mô hình Whisper cho Bài~3; trình bày
+        theo định dạng Springer LNCS.
+  \item Sau bản nháp đầu, nhóm yêu cầu một lượt rà soát riêng, đối chiếu từng con số trong lời văn
+        với bảng số liệu. Lượt rà soát chỉ ra các lỗi như: tham chiếu chéo trỏ sai mục, đếm sai số
+        lỗi trong ví dụ ``nineteen twenty''/``1920'', mô tả sai kích thước chữ số của số nguyên
+        Python, và giải thích về bộ nhớ chưa khớp với số đo. Nhóm quyết định sửa toàn bộ, chạy lại
+        kiểm thử và biên dịch lại báo cáo.
+  \item Một lượt rà soát thứ hai, cũng bằng Claude Code, đối chiếu lời văn với mã nguồn và dữ
+        liệu. Lượt này chỉ ra một số khẳng định rộng hơn mức số liệu cho phép (ví dụ phạm vi kiểm
+        thử, cách đo thời gian, so sánh phân phối WER của hai mô hình) và một lỗi trong
+        \texttt{Makefile}. Nhóm yêu cầu sửa các lỗi này.
+  \item Một lượt rà soát thứ ba, cũng bằng Claude Code, đối chiếu bài làm với đề
+        bài và chạy lại mã trên Windows. Lượt này chỉ ra rằng mã chưa chạy được trên Windows (kích
+        thước stack, mã hóa tệp, bộ nhớ của A2) và một lời giải thích chưa khớp số liệu ở phần
+        \emph{Ảnh hưởng của số lỗi $d$}. Danh sách thay đổi nằm trong tệp \texttt{REVIEW.md}.
+\end{itemize}

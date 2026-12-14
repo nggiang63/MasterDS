@@ -1,0 +1,10 @@
+# Thuật toán và thực nghiệm (bắt buộc)
+numpy>=1.26
+pandas>=2.0
+matplotlib>=3.8
+rapidfuzz>=3.0      # cài đặt tham chiếu độc lập, chỉ dùng để kiểm chứng
+pytest>=8.0
+
+# Chỉ cần khi sinh lại giả thuyết ASR (data/make_hypotheses.py); cần thêm ffmpeg
+torch>=2.2
+transformers>=4.40

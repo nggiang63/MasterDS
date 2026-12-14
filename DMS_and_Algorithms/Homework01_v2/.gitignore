@@ -1,0 +1,11 @@
+# Âm thanh LibriSpeech (~700 MB) – tải lại bằng `make data`
+code/data/raw/
+__pycache__/
+.pytest_cache/
+# Tệp trung gian của LaTeX
+report/*.aux
+report/*.log
+report/*.out
+report/*.toc
+report/*.bbl
+report/*.blg

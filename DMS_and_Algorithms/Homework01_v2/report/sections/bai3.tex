@@ -1,0 +1,531 @@
+% =====================================================================
+\section{Bài 3. Bài toán thực tiễn: khoảng cách soạn thảo và tỉ lệ lỗi từ (WER)}
+\label{sec:bai3}
+% =====================================================================
+
+\subsection{Bài toán và ý nghĩa thực tiễn}
+
+Mọi hệ thống nhận dạng tiếng nói (ASR) như trợ lý ảo, phụ đề tự động hay biên bản cuộc họp đều
+được đánh giá bằng \textbf{tỉ lệ lỗi từ} (Word Error Rate, WER):
+\[
+  \WER(r,h)=\frac{S+D+I}{n}=\frac{\ED(r,h)}{n},
+\]
+trong đó $r$ là bản chép tay chuẩn (tham chiếu) gồm $n$ từ, $h$ là kết quả của hệ thống
+(giả thuyết), và $S,D,I$ là số từ bị \emph{thay}, \emph{xóa}, \emph{chèn} trong một phép
+\emph{dóng hàng} (alignment) tối ưu giữa $r$ và $h$. Tương tự, \textbf{tỉ lệ lỗi ký tự} (CER)
+dùng cho OCR và cho các ngôn ngữ không tách từ. Cả hai đều quy về bài toán
+\emph{khoảng cách soạn thảo} (edit distance, khoảng cách Levenshtein~\cite{levenshtein1966}).
+
+Bài toán này có ý nghĩa thực tiễn vì nó được tính \emph{rất nhiều lần}: mỗi lần huấn luyện
+xong một mô hình, mỗi lần chỉnh tham số giải mã, trên mỗi tập kiểm tra. Với bản ghi dài không
+phân đoạn (bài giảng, cuộc họp vài giờ), $n$ có thể lên tới hàng chục nghìn từ, khi đó bảng
+$n\times m$ có hàng trăm triệu ô. Ngoài con số WER, người làm mô hình còn cần \emph{dãy phép
+biến đổi} để phân tích lỗi (mô hình hay nhầm từ nào thành từ nào).
+
+\paragraph{Mục tiêu.} Trên dữ liệu thật, (1) thiết kế và cài đặt nhiều thuật toán tính
+$\ED$ cùng với alignment; (2) chứng minh tính đúng và đánh giá độ phức tạp lý thuyết;
+(3) đo thời gian và bộ nhớ trên dữ liệu thật, rồi đối chiếu với lý thuyết; (4) dùng kết quả để
+so sánh hai mô hình ASR và phân tích lỗi của chúng.
+
+\subsection{Dữ liệu}
+
+\begin{itemize}
+  \item \textbf{Tham chiếu}: tập \emph{test-clean} của LibriSpeech~\cite{panayotov2015} (sách nói
+        thuộc phạm vi công cộng, giấy phép CC BY 4.0). Tập gồm $\numNUtt$ câu của $\numNSpk$ người nói, từ
+        $\numNChapter$ chương sách, tổng cộng $\numRefWords$ từ ($\numRefChars$ ký tự). Câu dài
+        nhất có $\numMaxWords$ từ, trung bình $\numMeanWords$ từ mỗi câu.
+  \item \textbf{Giả thuyết}: nhóm tự chạy hai mô hình ASR mã nguồn mở là Whisper-tiny.en
+        (39 triệu tham số) và Whisper-base.en (74 triệu tham số)~\cite{radford2023} trên toàn bộ
+        âm thanh, giải mã tham lam (script \texttt{make\_hypotheses.py}). Kết quả được lưu
+        trong tệp \texttt{hypotheses.csv} để mọi thực nghiệm sau có thể chạy lại mà không cần GPU.
+  \item \textbf{Chuẩn hóa}: tham chiếu và giả thuyết đều được đưa qua bộ chuẩn hóa tiếng Anh của
+        Whisper (đổi số viết bằng chữ thành chữ số, thống nhất chính tả Anh–Mỹ, viết tắt), sau đó
+        chuyển chữ thường và bỏ dấu câu. Nếu không chuẩn hóa, ``nineteen twenty'' và ``1920'' sẽ
+        bị tính là hai lỗi (một thay, một xóa), dù đó không phải lỗi nhận dạng. Đây là ví dụ cho bước \emph{mô hình
+        hóa} ở Bài~1.
+  \item \textbf{Bản ghi dài}: để khảo sát $n$ lớn, nhóm ghép liên tiếp các câu thật (theo thứ tự
+        cố định) thành các cặp $(r,h)$ dài từ 50 đến $\numScaleMaxN$ từ. Cách làm này mô phỏng
+        việc chấm WER trên bản ghi dài không phân đoạn.
+\end{itemize}
+
+\subsection{Mô hình hóa và công thức truy hồi}
+
+Cho $r=r_1\dots r_n$ và $h=h_1\dots h_m$ là hai dãy trên một bảng chữ cái bất kỳ: các từ
+(cho WER) hoặc các ký tự (cho CER). Ba phép biến đổi là xóa một phần tử, chèn một phần tử, và
+thay một phần tử bằng phần tử khác; mỗi phép có chi phí 1. $\ED(r,h)$ là số phép ít nhất để biến
+$r$ thành $h$.
+
+\paragraph{Mô hình đồ thị.} Xét đồ thị có hướng $G$ với các đỉnh $(i,j)$, $0\le i\le n$,
+$0\le j\le m$, và ba loại cạnh: $(i-1,j)\to(i,j)$ là xóa $r_i$, có trọng số 1;
+$(i,j-1)\to(i,j)$ là chèn $h_j$, có trọng số 1; $(i-1,j-1)\to(i,j)$ là khớp hoặc thay, có
+trọng số $\delta_{ij}=[r_i\neq h_j]$. Mỗi đường đi từ $(0,0)$ tới $(n,m)$ ứng với đúng một
+alignment, và độ dài đường đi bằng số phép biến đổi. Vậy $\ED(r,h)$ là độ dài đường đi ngắn
+nhất từ $(0,0)$ tới $(n,m)$. Đồ thị $G$ không có chu trình, nên đường đi ngắn nhất tính được theo
+thứ tự tô-pô.
+
+\paragraph{Công thức truy hồi.} Gọi $D[i][j]=\ED(r_{1..i},h_{1..j})$. Khi đó
+\begin{equation}\label{eq:rec}
+\begin{aligned}
+  &D[i][0]=i,\qquad D[0][j]=j,\\
+  &D[i][j]=\min\bigl\{D[i-1][j]+1,\ D[i][j-1]+1,\ D[i-1][j-1]+\delta_{ij}\bigr\}
+  \quad (i,j\ge1).
+\end{aligned}
+\end{equation}
+
+\begin{menhde}\label{md:dp}
+Với mọi $0\le i\le n$, $0\le j\le m$, giá trị $D[i][j]$ xác định bởi~\eqref{eq:rec} đúng bằng
+$\ED(r_{1..i},h_{1..j})$.
+\end{menhde}
+\begin{proof}
+Quy nạp theo $i+j$. Trường hợp cơ sở: biến $r_{1..i}$ thành dãy rỗng cần đúng $i$ phép xóa, và
+không thể ít hơn vì mỗi phép xóa chỉ bỏ được một phần tử. Trường hợp $D[0][j]$ tương tự.
+
+Bước quy nạp, với $i,j\ge1$. \emph{($\ge$)} Xét một alignment tối ưu $\mathcal A$ của
+$r_{1..i}$ và $h_{1..j}$, và nhìn vào cột cuối của nó. Có ba khả năng: (a) $r_i$ bị xóa, khi đó
+phần còn lại là một alignment của $(r_{1..i-1},h_{1..j})$, nên
+$\mathrm{cost}(\mathcal A)\ge D[i-1][j]+1$; (b) $h_j$ được chèn, nên
+$\mathrm{cost}(\mathcal A)\ge D[i][j-1]+1$; (c) $r_i$ dóng với $h_j$, nên
+$\mathrm{cost}(\mathcal A)\ge D[i-1][j-1]+\delta_{ij}$. Trong cả ba trường hợp, theo giả thiết quy
+nạp, chi phí không nhỏ hơn vế phải của~\eqref{eq:rec}. \emph{($\le$)} Ngược lại, ghép một
+alignment tối ưu của bài toán con với cột cuối tương ứng sẽ được một alignment có chi phí bằng
+từng số hạng trong min. Do đó tồn tại alignment có chi phí bằng vế phải.
+\end{proof}
+
+Nhận xét: $\ED$ là một \emph{metric} trên tập các dãy. Nó đối xứng (đổi vai trò chèn và xóa),
+bằng 0 khi và chỉ khi hai dãy bằng nhau, và thỏa bất đẳng thức tam giác (nối hai dãy phép biến
+đổi). Ba tính chất này được dùng làm kiểm thử tự động. Lưu ý: WER không phải metric và có thể
+vượt quá 100\% khi giả thuyết có nhiều từ chèn.
+
+\subsection{Các thuật toán}
+
+Nhóm cài đặt sáu thuật toán trong \texttt{code/editdist/algorithms.py}. Tất cả nhận dãy bất kỳ,
+nên cùng một mã dùng được cho cả WER (dãy từ) và CER (dãy ký tự).
+
+\paragraph{A1. Đệ quy thuần (quay lui).} Cài đặt trực tiếp~\eqref{eq:rec} bằng đệ quy, không ghi
+nhớ. Như đã phân tích ở mục cuối của Bài~2, đây là một cây quay lui bậc 3. Gọi $C(i,j)$ là số
+lời gọi, ta có $C(i,j)=1+C(i-1,j)+C(i,j-1)+C(i-1,j-1)$. Đại lượng này có cùng bậc với số Delannoy,
+nên $C(n,n)=\Theta\!\bigl((3+2\sqrt2)^n/\sqrt n\bigr)$, tức là $O(5.83^n)$. Thuật toán chỉ chạy
+được với $n$ rất nhỏ và chỉ dùng để minh họa.
+
+\paragraph{A2. Đệ quy có ghi nhớ (QHĐ top-down).} Giữ nguyên cây đệ quy của A1 nhưng lưu
+$D[i][j]$ vào bảng băm ngay lần đầu tính. Mỗi cặp $(i,j)$ chỉ được tính một lần với $O(1)$ công
+việc, nên thời gian và bộ nhớ đều là $O(nm)$. Tính đúng suy ra từ Mệnh đề~\ref{md:dp}. Nhược điểm
+thực tế là độ sâu đệ quy lên tới $n+m$, vượt giới hạn mặc định của Python (1000). Nhóm phải chạy
+thuật toán trong một luồng có stack lớn (512\,MB trên Linux; Windows chỉ cho phép dưới 256\,MB nên
+mã tự lùi về 64\,MB), và chi phí gọi hàm cùng bảng băm làm hằng số lớn.
+
+\paragraph{A3. QHĐ bottom-up, bảng đầy đủ (Wagner–Fischer~\cite{wagner1974}) và truy vết.}
+Điền bảng $D$ theo thứ tự hàng: mọi ô mà $D[i][j]$ phụ thuộc vào đều nằm ở hàng trước hoặc ở bên
+trái, tức là đã được tính (thứ tự tô-pô của $G$). Thời gian $\Theta(nm)$, bộ nhớ $\Theta(nm)$.
+Từ ô $(n,m)$ \emph{truy vết ngược}: ở mỗi bước chọn một ô đứng trước đạt giá trị min. Ta thu được
+alignment tối ưu cùng các số $S,D,I$ trong $O(n+m)$ bước. Trong các cài đặt của nhóm, chỉ A3 có
+kèm truy vết alignment, và nó được dùng cho phân tích lỗi ở mục~\ref{sec:loi} (phần \emph{Phân tích lỗi của hai mô hình}).
+
+\begin{giama}{A3 – QHĐ bảng đầy đủ}
+\begin{lenh}
+\kw{for} $i\gets0$ \kw{to} $n$: $D[i][0]\gets i$; \quad \kw{for} $j\gets0$ \kw{to} $m$: $D[0][j]\gets j$\\
+\kw{for} $i\gets1$ \kw{to} $n$ \kw{do}\\
+\>\kw{for} $j\gets1$ \kw{to} $m$ \kw{do}\\
+\>\>$D[i][j]\gets\min(D[i-1][j]+1,\ D[i][j-1]+1,\ D[i-1][j-1]+[r_i\ne h_j])$\\
+\kw{return} $D[n][m]$ \cmt{truy vết từ $(n,m)$ để lấy alignment}
+\end{lenh}
+\end{giama}
+
+\paragraph{A4. QHĐ hai hàng.} Hàng $i$ chỉ phụ thuộc vào hàng $i-1$, nên chỉ cần giữ hai hàng và
+hoán đổi chúng sau mỗi bước. Nếu đổi vai trò để hàng có độ dài $\min(n,m)$ (được phép vì $\ED$
+đối xứng), thời gian vẫn là $\Theta(nm)$ nhưng bộ nhớ chỉ còn $\Theta(\min(n,m))$. Đổi lại, thuật
+toán không truy vết được alignment. Muốn có alignment với bộ nhớ tuyến tính thì cần thêm kỹ thuật
+chia để trị của Hirschberg~\cite{hirschberg1975}.
+
+\paragraph{A5. QHĐ dải hẹp (Ukkonen~\cite{ukkonen1985}).} Trên dữ liệu thật, WER thường nhỏ, tức
+$d=\ED(r,h)\ll n$. Ý tưởng là chỉ tính các ô gần đường chéo.
+
+\begin{bode}\label{bd:band}
+Mọi đường đi từ $(0,0)$ tới $(n,m)$ đi qua một ô $(i,j)$ với $|i-j|>k$ đều có độ dài $>k$.
+\end{bode}
+\begin{proof}
+Cạnh chéo giữ nguyên $i-j$, còn mỗi cạnh ngang hoặc dọc làm $i-j$ thay đổi đúng 1 và có trọng
+số 1. Đi từ $i-j=0$ tới $|i-j|>k$ cần ít nhất $k+1$ cạnh ngang hoặc dọc.
+\end{proof}
+
+Do đó, với ngưỡng $k$ cho trước, chỉ cần tính các ô có $|i-j|\le k$ và coi các ô ngoài dải là
+$+\infty$. Nếu giá trị tính được ở ô $(n,m)$ không vượt quá $k$ thì đó chính là $\ED$, vì đường
+đi tối ưu nằm trọn trong dải theo Bổ đề~\ref{bd:band}. Nếu không, ta kết luận $\ED>k$. Mỗi hàng
+có không quá $2k+1$ ô, nên thời gian là $O(k\cdot n)$ và bộ nhớ $O(k)$.
+
+Khi chưa biết trước $d$, ta \emph{nhân đôi ngưỡng}: thử $k=k_0,2k_0,4k_0,\dots$ với
+$k_0=\max(1,|n-m|)\le\max(1,d)$, cho tới khi thành công. Lần cuối cùng có $k<2\max(1,d)$: nếu lần thử đầu tiên đã thành
+công thì $k=k_0\le\max(1,d)$, còn nếu không thì lần thử trước với $k/2$ thất bại, tức $d>k/2$.
+Tổng chi phí là một cấp số nhân:
+$O(n(k_0+2k_0+\cdots+k_{\text{cuối}}))=O(n\cdot 2k_{\text{cuối}})=O((d+1)\,n)$, tức $O(d\cdot n)$ khi
+$d\ge1$. Như vậy
+độ phức tạp \emph{phụ thuộc đầu ra}: dữ liệu càng ít lỗi thì chạy càng nhanh. Trường hợp xấu nhất
+($d\approx n$) vẫn là $O(n^2)$, phù hợp với cận dưới có điều kiện của Backurs–Indyk~\cite{backurs2015}.
+
+\paragraph{A6. Bit-parallel (Myers~\cite{myers1999}, theo cách trình bày của Hyyrö~\cite{hyyro2001}).}
+Không mất tổng quát, giả sử $m\le n$ (nếu không thì đổi vai trò $r$ và $h$, vì $\ED$ đối
+xứng). Hai ô kề nhau trên một hàng $D[i][\cdot]$ chỉ chênh nhau $-1$, $0$ hoặc $+1$. Vì vậy cả
+một hàng ($m+1$ ô) có thể được mã hóa bằng hai vector $m$ bit $P_v$ và $M_v$, đánh dấu các vị trí
+chênh lệch $+1$ và $-1$. Myers chỉ ra rằng cập nhật từ hàng $i-1$ sang hàng $i$ chỉ cần khoảng 15
+phép toán bit và một phép cộng trên các vector này, với mặt nạ $\mathrm{Peq}[r_i]$ (các vị trí
+của $r_i$ trong $h$) được tính trước cho mỗi ký hiệu của $h$. Thời gian là $O(n\lceil m/w\rceil)$
+với $w$ là độ dài từ máy. Trong Python, số nguyên có độ dài tùy ý nên một vector $m$ bit là một
+số nguyên. CPython lưu số nguyên thành các ``chữ số'' 30 bit, nên mỗi phép toán bit được thực hiện
+bằng mã C trên $\lceil m/30\rceil$ chữ số. Do đó hằng số nhỏ hơn A4 rất nhiều, dù bậc tiệm cận
+vẫn là $nm$. Tính đúng được chứng minh trong~\cite{myers1999,hyyro2001} bằng quy nạp (theo các cột, trong cách
+trình bày gốc của Myers, tức các hàng ở đây), dựa vào tính chất chênh lệch $\{-1,0,1\}$. Ở đây nhóm kiểm chứng bằng thực nghiệm (mục~\ref{sec:test}).
+
+\begin{table}[ht]
+\centering\small
+\caption{Tóm tắt độ phức tạp lý thuyết ($d=\ED(r,h)$, $w$ là độ dài từ máy, $\sigma$ là
+số ký hiệu khác nhau trong dãy ngắn hơn; với A6 giả sử $m\le n$).}
+\label{tab:lythuyet}
+\setlength{\tabcolsep}{5.5pt}
+\begin{tabular}{@{}lllc@{}}
+\toprule
+Thuật toán & Thời gian & Bộ nhớ & Alignment \\
+\midrule
+A1 Đệ quy thuần & $O(5.83^{n})$, $n=m$ & $O(n+m)$ (stack) & có thể \\
+A2 Đệ quy có ghi nhớ & $\Theta(nm)$ & $\Theta(nm)$ + stack $n+m$ & có thể \\
+A3 QHĐ bảng đầy đủ & $\Theta(nm)$ & $\Theta(nm)$ & \textbf{có} \\
+A4 QHĐ hai hàng & $\Theta(nm)$ & $\Theta(\min(n,m))$ & không \\
+A5 QHĐ dải hẹp + nhân đôi & $O(d\cdot n)$ & $O(d)$ & không \\
+A6 Bit-parallel & $O(n\lceil m/w\rceil)$ & $O(\sigma\lceil m/w\rceil)$ & không \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Kiểm thử tính đúng}\label{sec:test}
+
+Bộ kiểm thử \texttt{code/tests/test\_editdist.py} (chạy bằng \texttt{make test}) gồm:
+\begin{itemize}
+  \item so khớp A2–A6 với thư viện độc lập \texttt{rapidfuzz} trên 1008 cặp chuỗi (các trường
+        hợp biên và chuỗi ngẫu nhiên trên bảng chữ cái 4 và 10 ký hiệu), và trên 300 cặp dãy từ;
+  \item A1 so khớp trên các chuỗi độ dài $\le6$, và số lời gọi tăng theo hàm mũ;
+  \item A5 trả về đúng $\ED$ khi $\ED\le k$, và trả về ``không'' khi $\ED>k$, với nhiều giá trị $k$;
+  \item alignment của A3 có $S+D+I=\ED$, $C+S+D=n$, $C+S+I=m$, và áp dụng nó lên $r$ thu được
+        đúng $h$;
+  \item các tiên đề metric: đối xứng, đồng nhất, bất đẳng thức tam giác;
+  \item trên dữ liệu thật: tổng số lỗi của mọi thuật toán trên 500 câu ngẫu nhiên trùng với
+        \texttt{rapidfuzz}, cho cả hai mô hình. Ngoài ra, script thực nghiệm kiểm tra lại điều
+        này trên \emph{toàn bộ} $\numNUtt$ câu ở cả mức từ và mức ký tự trước khi ghi kết quả.
+\end{itemize}
+
+
+\subsection{Thực nghiệm}
+
+\paragraph{Thiết lập.} Mọi thuật toán được cài bằng Python thuần (không dùng thư viện biên dịch),
+chạy đơn luồng trên CPU \numCPU, Python \numPyVer, hệ điều hành \numOS. Trong thí nghiệm
+theo kích thước dữ liệu, mỗi phép đo thời gian được lặp 5 lần. Bảng báo cáo thời gian
+\emph{nhỏ nhất} theo khuyến nghị của module \texttt{timeit}: trên máy dùng chung, tải của các tiến
+trình khác chỉ có thể làm phép đo chậm đi, nên giá trị nhỏ nhất ổn định nhất.
+Hình~\ref{fig:scaling} vẽ thêm dải tứ phân vị để thể hiện mức dao động. Thời gian chấm toàn bộ tập
+(Bảng~\ref{tab:corpustime}) và thời gian của A1 (Bảng~\ref{tab:naive}) chỉ được đo một lần, nên
+chỉ dùng để so sánh thô. Riêng các tỉ lệ tăng tốc ở phần
+\emph{Ảnh hưởng của số lỗi $d$} được đo \emph{xen kẽ}: mỗi vòng chạy lần lượt mọi thuật toán trên cùng dữ
+liệu, nên chúng chịu cùng trạng thái máy. Tỉ lệ được lấy là trung vị qua 7 vòng. Bộ nhớ đỉnh đo bằng
+\texttt{tracemalloc}: công cụ này chỉ tính các vùng nhớ do Python cấp phát, gồm bảng và bảng
+băm, nhưng không tính stack C. Hạt giống ngẫu nhiên được cố định (2026). Toàn bộ các bảng, hình
+và con số trong mục này do \texttt{experiments/run\_all.py} sinh tự động.
+
+\subsubsection{Kết quả đánh giá hai mô hình ASR.}
+
+Kết quả trên toàn bộ $\numNUtt$ câu được cho ở Bảng~\ref{tab:wer}. WER và CER được tính theo
+chuẩn sclite: tổng số lỗi chia tổng độ dài tham chiếu, không lấy trung bình WER của từng câu.
+Năm thuật toán A2--A6 cho \emph{cùng} số lỗi tới từng đơn vị trên cả hai mô hình và cả hai mức,
+và trùng với \texttt{rapidfuzz}. Whisper-base.en có WER $\numWerBase\%$, thấp hơn Whisper-tiny.en
+($\numWerTiny\%$).
+
+\begin{table}[ht]
+\centering\small
+\caption{WER và CER trên LibriSpeech test-clean ($\numRefWords$ từ, $\numRefChars$ ký tự tham chiếu).}
+\label{tab:wer}
+\bang{tables/corpus_wer.tex}
+\end{table}
+
+Bảng~\ref{tab:corpustime} cho thời gian chấm toàn bộ tập. Mỗi câu ngắn (trung bình $\numMeanWords$
+từ) nên ở mức từ các thuật toán QHĐ đều xong trong chưa tới một giây; riêng A2 mất
+$\numTimeMemoTopdownWord$ giây do chi phí gọi hàm và bảng băm. Ở mức ký tự, mỗi câu dài trung
+bình khoảng $\numMeanChars$ ký tự (gấp khoảng năm lần số từ), nên số ô của bảng lớn hơn khoảng
+25 lần và sự khác biệt giữa các thuật toán thấy rõ hơn.
+
+\begin{table}[ht]
+\centering\small
+\caption{Thời gian (giây, đo một lần) tính tổng số lỗi trên toàn bộ $\numNUtt$ câu của Whisper-tiny.en.}
+\label{tab:corpustime}
+\bang{tables/corpus_time.tex}
+\end{table}
+
+\subsubsection{Đệ quy thuần so với đệ quy có ghi nhớ.}\label{sec:naive}
+
+Lấy một câu thật có lỗi và cắt tiền tố $n$ từ ở cả tham chiếu và giả thuyết. Số lời gọi của A1
+tăng khoảng $\numNaiveGrowth$ lần mỗi khi $n$ tăng thêm 1, gần với cơ số lý thuyết
+$3+2\sqrt2\approx5.83$. Với $n=\numNaiveMaxN$, A1 đã cần $\numNaiveMaxCalls$ lời gọi
+($\numNaiveMaxSec$ giây), trong khi A2 chỉ có $(n+1)^2$ bài toán con
+(Bảng~\ref{tab:naive}, Hình~\ref{fig:naive}). Mỗi lời gọi tốn khoảng $\numNaivePerCall$\,µs. Số lời gọi không phụ thuộc nội dung câu (A1
+luôn thử cả ba nhánh), nên tính đúng được từ truy hồi của $C(i,j)$: một câu 20 từ (xấp xỉ độ dài
+câu trung bình của tập dữ liệu) cần $C(20,20)\approx\numNaiveCallsTwenty$ lời gọi, tức khoảng
+$\numNaiveYearsTwenty$ năm tính toán với tốc độ đo được, trong khi A2 chỉ cần 441 bài toán con. Điều này minh họa cho kết luận ở Bài~2: cây quay
+lui có các bài toán con trùng lặp thì phải dùng ghi nhớ.
+
+\begin{table}[ht]
+\centering
+\caption{Số lời gọi của A1 so với số bài toán con của A2 (thời gian A1 đo một lần).}
+\label{tab:naive}
+\small\bang{tables/naive.tex}
+\end{table}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.75\linewidth]{figures/naive_vs_memo.pdf}
+\caption{Số nút của A1 và số bài toán con của A2 theo $n$ (thang log): A1 tăng theo hàm mũ,
+A2 tăng theo bình phương.}
+\label{fig:naive}
+\end{figure}
+
+\subsubsection{Thời gian theo kích thước dữ liệu.}
+
+Hình~\ref{fig:scaling} và Bảng~\ref{tab:scaling} cho thời gian chạy trên các cặp dài từ 50 tới
+$\numScaleMaxN$ từ, được ghép từ các câu thật. Cột ``Hệ số mũ'' là độ dốc của đường hồi quy
+$\log T$ theo $\log n$ với $n\ge200$.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\linewidth]{figures/scaling.pdf}
+\caption{Thời gian theo độ dài (thang log–log). Dải mờ là khoảng tứ phân vị.}
+\label{fig:scaling}
+\end{figure}
+
+\begin{table}[ht]
+\centering\footnotesize
+\caption{Thời gian (mili giây, nhỏ nhất trong 5 lần đo) theo số từ $n$ của tham chiếu, và hệ số mũ ước lượng.
+A2 không chạy với $n>1600$ vì bảng băm sẽ chiếm hơn 1\,GB và mỗi lần chạy mất hàng chục giây.}
+\label{tab:scaling}
+\setlength{\tabcolsep}{4pt}
+\bang{tables/scaling.tex}
+\end{table}
+
+\textbf{Nhận xét.}
+\begin{itemize}[beginpenalty=10000]
+  \item A2, A3, A4 có hệ số mũ lần lượt là $\numSlopeMemo$, $\numSlopeFull$, $\numSlopeTwo$, khớp với
+        dự báo $\Theta(nm)=\Theta(n^2)$ (ở đây $m\approx n$). Hệ số hơi lớn hơn 2 không thể chỉ do bộ nhớ đệm CPU, vì A4 chỉ
+        dùng khoảng $\numMemTwo$\,KiB mà vẫn có hệ số $\numSlopeTwo$. Một nguyên nhân có thể là
+        CPython dùng chung sẵn các số nguyên nhỏ (từ $-5$ tới $256$): khi $n$ lớn, giá trị các ô
+        vượt 256 và mỗi ô mới tính phải cấp phát một đối tượng số nguyên mới, nên chi phí mỗi ô
+        tăng dần theo $n$. Phép thử \texttt{experiments/check\_int\_cost.py} xác nhận hướng của
+        hiệu ứng này: cộng thêm 1000 vào mọi ô của A4 (kết quả không đổi) làm mỗi ô chậm đi
+        10--30\% tùy lần chạy (đo trên một máy khác, Windows, Python 3.14). Mức đó có thể chưa đủ giải thích toàn bộ: theo
+        Bảng~\ref{tab:scaling}, chi phí mỗi ô của A4 tăng từ khoảng 130\,ns ở $n=222$ lên khoảng
+        220\,ns ở $n=\numScaleMaxN$, nên còn nguyên nhân khác mà nhóm chưa tách riêng.
+  \item A2 và A3 giải \emph{cùng số} bài toán con, nhưng A2 chậm hơn nhiều lần. Chênh lệch là
+        \emph{hằng số} do chi phí gọi hàm và băm khóa $(i,j)$. Đây là thứ mà ký hiệu $O$ bỏ qua
+        nhưng thực nghiệm thấy rõ. A3 và A4 có thời gian gần như nhau, vì A4 chỉ tiết kiệm bộ
+        nhớ chứ không giảm số phép tính.
+  \item A5 cũng có hệ số mũ xấp xỉ 2 ($\numSlopeBand$). Đây không phải mâu thuẫn với cận
+        $O(d\cdot n)$: khi ghép câu thật, số lỗi tăng tỉ lệ với độ dài ($d=\numScaleMaxD$ khi
+        $n=\numScaleMaxN$, vì WER gần như không đổi), nên $O(d\cdot n)=O(\WER\cdot n^2)$. Lợi ích của
+        dải hẹp vì vậy chỉ là một \emph{hằng số} (phụ thuộc vào WER), chứ không làm giảm bậc. Ta chỉ có lợi về
+        bậc khi $d$ tăng chậm hơn $n$, ví dụ khi so hai phiên bản gần giống nhau của một tài liệu.
+        Đường của A5 còn có dạng \emph{bậc thang} do nhân đôi ngưỡng: ngưỡng cuối cùng là
+        $k=16,16,32,80,256$ ứng với năm kích thước lớn nhất, nên từ $n=1606$ lên $n=\numScaleMaxN$
+        thời gian tăng hơn 7 lần thay vì 4 lần ($d=150$ vừa vượt mốc $k=128$ nên phải tính lại với
+        $k=256$).
+  \item A6 có hệ số mũ chỉ $\numSlopeMyers$. Với $n$ lớn, nó nhanh hơn A3--A5 khoảng hai bậc độ
+        lớn và nhanh hơn A2 hơn ba bậc. Trong khoảng đo, một vector có không quá
+        $\lceil 3220/30\rceil=108$ chữ số 30 bit, nên chi phí mỗi phép toán bit chủ yếu là chi phí
+        cố định của trình thông dịch, và thời gian trông gần tuyến tính theo $n$. Với $m$
+        đủ lớn, số hạng $m/w$ sẽ chiếm ưu thế và hệ số mũ tiến về 2, đúng như phân tích
+        $O(n\lceil m/w\rceil)$.
+\end{itemize}
+
+\subsubsection{Bộ nhớ.}
+
+\begin{table}[ht]
+\centering\footnotesize
+\caption{Bộ nhớ đỉnh (KiB) do Python cấp phát, đo bằng \texttt{tracemalloc}.}
+\label{tab:memory}
+\bang{tables/memory.tex}
+\end{table}
+
+Bộ nhớ của A2 tăng theo bình phương: mỗi lần $n$ tăng gần gấp đôi thì bộ nhớ tăng khoảng 4
+lần. Bộ nhớ của A3 cũng là $\Theta(nm)$ nhưng hằng số thay đổi theo $n$. Với $n\le222$, mọi giá
+trị trong bảng đều $\le256$, là các số nguyên nhỏ mà CPython dùng chung, nên mỗi ô chỉ tốn một
+con trỏ 8 byte ($223^2\cdot8$\,B $\approx389$\,KiB, khớp với số đo). Khi $n$ lớn hơn, tỉ lệ ô chứa
+giá trị $>256$ tăng dần (đếm trực tiếp trên bảng: khoảng 15\% ở $n=411$, 48\% ở $n=805$, 73\% ở
+$n=1606$). Mỗi giá trị như vậy là một đối tượng số nguyên riêng, nên bộ nhớ tăng nhanh hơn 4 lần
+mỗi khi $n$ gấp đôi trong khoảng đo. Với $n=\numMemMaxN$, A2 dùng $\numMemMemo$\,KiB và
+A3 dùng $\numMemFull$\,KiB. Chia cho số ô cho thấy mỗi ô tốn khoảng 30 byte ở A3 (con trỏ 8 byte
+trong list cộng với đối tượng số nguyên), và khoảng 140 byte ở A2 (mục trong bảng băm cộng với
+khóa là tuple). Trong khi đó A4 chỉ dùng
+$\numMemTwo$\,KiB, A6 dùng $\numMemMyers$\,KiB, và A5 dùng $\numMemBand$\,KiB (hai hàng độ rộng
+$2k+1$). Bộ nhớ của A6 tăng nhanh hơn tuyến tính theo $n$, vì bảng mặt nạ $\mathrm{Peq}$ giữ một
+số nguyên tới $m$ bit cho mỗi ký hiệu khác nhau, mà số từ khác nhau $\sigma$ cũng tăng theo độ dài
+(khoảng 400 từ ở $n\approx800$, 700 từ ở $n\approx1600$). Điều này khớp với cận
+$O(\sigma\lceil m/w\rceil)$ ở Bảng~\ref{tab:lythuyet}. Hệ quả thực tế là với một bản ghi dài 20\,000 từ (khoảng hai giờ hội thoại), bảng của A3
+có $4\cdot10^8$ ô, tức khoảng 14\,GB trong Python (ở kích thước này gần như mọi ô chứa giá trị $>256$, nên mỗi ô tốn $8+28=36$ byte chứ không còn là 30 byte như ở $n=\numMemMaxN$). Khi đó chỉ A4, A5, A6 dùng được. Muốn có cả
+alignment thì phải dùng kỹ thuật chia để trị của Hirschberg~\cite{hirschberg1975} để giữ bộ nhớ
+tuyến tính.
+
+\subsubsection{Ảnh hưởng của số lỗi $d$.}\label{sec:dist}
+
+Lý thuyết dự báo rằng A4 và A6 không phụ thuộc vào $d$, còn A5 tỉ lệ với $d$. Để kiểm tra, nhóm
+giữ cố định một tham chiếu thật dài $\numDistN$ từ, rồi tạo giả thuyết bằng cách gây lỗi giả lập:
+mỗi từ bị gây lỗi với xác suất từ 0\% tới 40\%, loại lỗi (thay, xóa, chèn) chọn đều nhau. Kèm theo đó là hai điểm dữ
+liệu thật: giả thuyết của Whisper-tiny.en và Whisper-base.en trên cùng đoạn văn
+(Hình~\ref{fig:distance}, Bảng~\ref{tab:distance}).
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\linewidth]{figures/distance.pdf}
+\caption{Thời gian theo khoảng cách $d$. Đường nối là lỗi giả lập đưa vào transcript thật;
+điểm rỗng là hai giả thuyết ASR thật. Trường hợp $d=0$ chỉ có trong bảng vì không biểu diễn được
+trên thang log.}
+\label{fig:distance}
+\end{figure}
+
+\begin{table}[ht]
+\centering\footnotesize
+\caption{Thời gian (mili giây, nhỏ nhất trong 7 vòng đo xen kẽ) theo nguồn lỗi và khoảng cách
+$d$; tham chiếu dài $n=\numDistN$ từ. ``Tỉ lệ lỗi giả lập'' là xác suất mỗi từ bị gây lỗi;
+$d/n$ là tỉ lệ lỗi thực sự. Các tỉ lệ tăng tốc trong lời văn là trung vị của tỉ số thời gian qua
+7 vòng, nên có thể khác thương của hai giá trị nhỏ nhất trong bảng.}
+\label{tab:distance}
+\bang{tables/distance.tex}
+\end{table}
+
+\textbf{Nhận xét.}
+\begin{itemize}[beginpenalty=10000]
+  \item Thời gian của A4 và A6 gần như không đổi theo $d$, đúng như lý thuyết. A4 tăng nhẹ
+        (10--15\%) ở tỉ lệ lỗi giả lập 20\% và 40\%. Mức tăng này không do kích thước: giả thuyết
+        dài 2\,032 và 2\,090 từ, gần như bằng tham chiếu ($\numDistN$ từ), vì số từ bị chèn và bị
+        xóa xấp xỉ nhau (ở mức 20\% giả thuyết còn ngắn hơn tham chiếu). Nó là thay đổi của
+        \emph{hằng số} mỗi ô khi nội dung hai dãy khác nhau nhiều hơn, cộng với nhiễu của máy dùng
+        chung; nhóm chưa tách riêng hai yếu tố này.
+  \item Thời gian của A5 tăng gần tuyến tính theo $d$, từ khoảng 2 mili giây khi $d=0$. Tỉ số thời
+        gian A5/A4 là $\numBandRatioTwenty$ ở tỉ lệ lỗi 20\% và $\numBandRatioForty$ ở 40\%, nên
+        điểm hòa vốn nằm trong khoảng này; với lỗi nhiều hơn, tính cả bảng lại nhanh hơn. Với tỉ lệ lỗi giả lập 1\%,
+        A5 nhanh hơn A4 $\numSpeedBandLow$ lần (trung vị qua 7 vòng). Ở mức này có một vòng đo A5
+        nhanh bất thường so với các vòng còn lại, nên thương của hai giá trị nhỏ nhất trong
+        Bảng~\ref{tab:distance} lớn hơn đáng kể so với trung vị; nhóm dùng trung vị vì ổn định hơn. Điểm hòa vốn có thể ước lượng từ lý thuyết. Khi nhân đôi ngưỡng, tổng số ô phải tính là
+        $n\sum_k(2k+1)\approx 4n\,k_{\text{cuối}}<8dn$, và mỗi ô của A5 tốn nhiều phép so sánh hơn
+        ô của A4. Vì vậy A5 chỉ có lợi khi $d$ nhỏ hơn $m$ khoảng một bậc. Với $m\approx2000$, ngưỡng
+        này ứng với $d$ cỡ vài trăm, tức tỉ lệ lỗi cỡ 10--20\%. Kết quả đo cho
+        điểm hòa vốn cao hơn ước lượng thô này một chút, vì ước lượng đã lấy cận trên $8dn$ cho số
+        ô, trong khi thực tế số ô thường ít hơn.
+  \item Trên \textbf{giả thuyết ASR thật} của cùng đoạn văn ($d=\numDistTiny$ với tiny,
+        $d=\numDistBase$ với base), A5 nhanh hơn A4 lần lượt $\numSpeedBandTiny$ và
+        $\numSpeedBandBase$ lần, còn A6 nhanh hơn A4 khoảng $\numSpeedMyersTiny$ lần. Mô hình
+        càng tốt thì A5 chạy càng nhanh. Đây là ví dụ cụ thể của một thuật toán có độ phức tạp
+        \emph{phụ thuộc đầu ra}.
+\end{itemize}
+
+\subsubsection{Phân tích lỗi của hai mô hình.}\label{sec:loi}
+
+Dùng alignment của A3, nhóm thống kê số từ đúng, thay, xóa và chèn trên toàn bộ tập
+(Bảng~\ref{tab:sdi}). Bảng~\ref{tab:align} là một ví dụ alignment (câu \texttt{\numAlignId},
+\numAlignModel), có đủ cả ba loại lỗi.
+
+\begin{table}[ht]
+\centering\small
+\caption{Phân rã lỗi trên toàn bộ tập test-clean. ``Câu đúng hoàn toàn'' là các câu có WER $=0$.}
+\label{tab:sdi}
+\bang{tables/sdi.tex}
+\end{table}
+
+\begin{table}[ht]
+\centering\footnotesize
+\caption{Một alignment tối ưu do truy vết bảng A3 ($\ast$ là ô trống). C: đúng, S: thay,
+D: xóa, I: chèn.}
+\label{tab:align}
+\setlength{\tabcolsep}{3pt}
+\bang{tables/alignment_example.tex}
+\end{table}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.75\linewidth]{figures/utt_wer_ecdf.pdf}
+\caption{Hàm phân phối tích lũy của WER từng câu (trục hoành cắt ở 0.5).}
+\label{fig:ecdf}
+\end{figure}
+
+\begin{table}[ht]
+\centering\footnotesize
+\caption{Tám cặp từ bị thay thế nhiều nhất của mỗi mô hình.}
+\label{tab:subs}
+\bang{tables/top_subs.tex}
+\end{table}
+
+\textbf{Nhận xét.}
+\begin{itemize}[beginpenalty=10000]
+  \item Lỗi \emph{thay} chiếm phần lớn với cả hai mô hình. Từ tiny lên base, số lỗi thay giảm từ
+        $\numSTiny$ xuống $\numSBase$ và số lỗi chèn giảm từ $\numITiny$ xuống $\numIBase$, còn số
+        lỗi xóa gần như không đổi ($\numDTiny$ so với $\numDBase$). Mô hình lớn hơn chủ yếu nghe
+        đúng từ hơn chứ không bớt bỏ sót từ.
+  \item Tỉ lệ câu không có lỗi nào tăng từ $\numZeroTiny\%$ lên $\numZeroBase\%$. Trên
+        Hình~\ref{fig:ecdf} (khoảng WER từ 0 tới 0.5, chứa hơn 99\% số câu của mỗi mô hình),
+        đường của base nằm trên đường của tiny ở mọi ngưỡng, tức là base tốt hơn trên gần như
+        toàn bộ phân phối chứ không chỉ ở giá trị trung bình. Thứ tự này chỉ đảo ở vài ngưỡng
+        WER trên 0.8, nơi mỗi mô hình chỉ còn khoảng năm câu.
+  \item Các lỗi thay phổ biến nhất (Bảng~\ref{tab:subs}) là các \emph{hư từ} ngắn, đọc lướt
+        (\texttt{in}/\texttt{and}, \texttt{a}/\texttt{the}), \emph{từ cổ} (\texttt{thee}) và
+        \emph{tên riêng} trong sách (\texttt{poyser}). Đây là gợi ý cụ thể để cải tiến mô hình,
+        chẳng hạn bổ sung từ vựng tên riêng hoặc dùng mô hình ngôn ngữ để chấm lại. Gợi ý này chỉ
+        có được nhờ alignment (A3), con số WER thuần túy không cho biết điều đó.
+  \item Alignment tối ưu không duy nhất: khi có nhiều ô đạt min, quy tắc chọn (ở đây ưu tiên
+        khớp/thay, rồi xóa, rồi chèn) có thể làm thay đổi cách chia $S$, $D$, $I$. Tuy vậy, tổng
+        $S+D+I=\ED$ và do đó WER không đổi.
+\end{itemize}
+
+\subsection{Thảo luận và kết luận}
+
+\paragraph{Lý thuyết và thực nghiệm.} Các dự báo lý thuyết đều được thực nghiệm xác nhận:
+A1 tăng theo hàm mũ với cơ số đo được $\approx\numNaiveGrowth$ (lý thuyết $5.83$); A2--A4 có hệ số mũ
+$\approx2$; bộ nhớ của A2, A3 tăng theo bình phương, còn A4, A6 chỉ dùng cỡ trăm KiB ở
+$n=\numMemMaxN$ (ít hơn A3 hàng trăm lần); thời gian của
+A5 tỉ lệ với $d$. Những điều lý thuyết tiệm cận không thấy được thì thực nghiệm chỉ ra: hằng số
+của A2 lớn hơn A3 nhiều lần; trên dữ liệu ASR, $d$ tăng tỉ lệ với $n$ nên A5 chỉ thắng một hằng
+số; trong khoảng kích thước thực tế, A6 gần như tuyến tính vì mỗi phép toán bit xử lý cả một
+hàng của bảng (30 ô cho mỗi chữ số của số nguyên Python) với chi phí gần như cố định.
+
+\paragraph{Khuyến nghị.} Bảng~\ref{tab:khuyennghi} tóm tắt nên chọn thuật toán nào trong từng
+tình huống, dựa trên các kết quả lý thuyết và thực nghiệm ở trên.
+
+\begin{table}[ht]
+\centering
+\caption{Khuyến nghị chọn thuật toán tính khoảng cách soạn thảo.}
+\label{tab:khuyennghi}
+\small
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{5.2cm}>{\raggedright\arraybackslash}X}
+\toprule
+Tình huống & Nên dùng \\
+\midrule
+Chỉ cần con số WER/CER (phổ biến nhất) & A6 bit-parallel. Trong thực tế dùng thư viện cài bằng C
+(như \texttt{rapidfuzz}, vốn cũng dùng thuật toán Myers/Hyyrö). \\
+Cần phân tích lỗi S/D/I, câu ngắn & A3 bảng đầy đủ kèm truy vết. \\
+Bản ghi dài, cần alignment & Hirschberg~\cite{hirschberg1975} (chia để trị, bộ nhớ tuyến tính) hoặc A5 kèm truy vết trong dải. \\
+Mô hình tốt ($\WER$ nhỏ) hoặc chỉ cần biết $\ED\le k$ & A5 dải hẹp với ngưỡng $k$ biết trước (không cần nhân đôi). \\
+Giảng dạy, suy ra công thức truy hồi & A1, A2; không dùng cho dữ liệu thật. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\paragraph{Hạn chế.}
+(1) Các thuật toán được cài bằng Python thuần nên thời gian tuyệt đối lớn hơn nhiều so với cài
+đặt C; chỉ nên so sánh \emph{tương đối} và so sánh \emph{xu hướng}. (2) Mọi phép đo chạy trên một
+máy dùng chung với người khác, nên thời gian tuyệt đối có thể dao động vài chục phần trăm giữa các
+lần chạy. Để hạn chế điều này, nhóm báo cáo thời gian nhỏ nhất và đo xen kẽ các tỉ lệ tăng tốc. Các kết
+luận chủ yếu dựa trên thứ tự giữa các thuật toán và xu hướng tăng, thay vì thời gian tuyệt đối. (3) Ở thí nghiệm về $d$, lỗi giả lập có tỉ lệ thay, xóa, chèn bằng nhau, trong khi lỗi thật
+chủ yếu là thay; vì vậy nhóm bổ sung hai điểm dữ liệu ASR thật để đối chứng. (4) WER phụ thuộc
+vào cách chuẩn hóa văn bản; nhóm dùng bộ chuẩn hóa chuẩn của Whisper để có thể so sánh được.
+(5) LibriSpeech test-clean là giọng đọc sách, rõ ràng; với hội thoại tự nhiên, WER lớn hơn và
+lợi thế của A5 sẽ giảm. (6) \texttt{tracemalloc} không tính stack C, nên bộ nhớ của A2 bị ước
+lượng thấp hơn thực tế.
+
+\paragraph{Kết luận.} Bài toán tính WER, nhìn bề ngoài rất đơn giản, minh họa đầy đủ quy trình giải
+bài toán bằng thuật toán ở Bài~1: mô hình hóa thành đường đi ngắn nhất trên đồ thị lưới; thiết
+kế bằng quay lui (Bài~2) rồi cải tiến bằng ghi nhớ thành quy hoạch động; chứng minh bằng quy
+nạp; tối ưu bộ nhớ (hai hàng), tối ưu theo tham số đầu ra (dải hẹp) và tối ưu theo phần cứng
+(bit-parallel). Trên $\numNUtt$ câu thật, cả năm thuật toán A2--A6 đều cho cùng một kết quả:
+Whisper-base.en có WER $\numWerBase\%$, tốt hơn Whisper-tiny.en ($\numWerTiny\%$). Tuy nhiên,
+thời gian chạy của chúng chênh nhau tới hàng nghìn lần và bộ nhớ còn chênh nhiều hơn, và lựa chọn đúng phụ thuộc vào
+việc ta cần gì: chỉ con số, hay cả alignment.

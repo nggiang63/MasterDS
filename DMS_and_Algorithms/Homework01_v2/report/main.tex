@@ -1,0 +1,151 @@
+% Định dạng Springer LNCS (llncs.cls v2.26), không áp giới hạn số trang.
+% Biên dịch: xelatex main && bibtex main && xelatex main && xelatex main
+\documentclass[runningheads]{llncs}
+
+% ---- Phông chữ và ngôn ngữ ----
+\usepackage{fontspec}
+\setmainfont{lmroman10-regular.otf}[
+  BoldFont=lmroman10-bold.otf, ItalicFont=lmroman10-italic.otf,
+  BoldItalicFont=lmroman10-bolditalic.otf]
+\setsansfont{lmsans10-regular.otf}[BoldFont=lmsans10-bold.otf]
+\setmonofont{lmmono10-regular.otf}
+\usepackage{polyglossia}
+\setdefaultlanguage{vietnamese}
+
+% ---- Gói ----
+\usepackage{amsmath,amssymb,mathtools}
+\usepackage{microtype}
+\usepackage{booktabs,array,tabularx}
+\usepackage{graphicx}
+\usepackage{adjustbox}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,trees}
+\usepackage{forest}
+\usepackage{csquotes}
+\usepackage[hidelinks]{hyperref}
+\renewcommand\UrlFont{\color{blue}\rmfamily}
+\pdfstringdefDisableCommands{\let\unskip\relax}
+
+\setlist{itemsep=1pt,topsep=3pt}
+\setlength{\emergencystretch}{3em}
+\raggedbottom
+\renewcommand{\arraystretch}{1.12}
+
+% ---- Nhãn tiếng Việt cho các thành phần của LNCS ----
+\gappto\captionsvietnamese{%
+  \def\abstractname{Tóm tắt.}%
+  \def\figurename{Hình}%
+  \def\tablename{Bảng}%
+  \def\refname{Tài liệu tham khảo}%
+}
+\def\keywordname{{\bfseries Từ khóa:}}
+
+% ---- Định lý, chứng minh (theo cơ chế \spnewtheorem của llncs) ----
+\spnewtheorem{dinhnghia}{Định nghĩa}{\bfseries}{\upshape}
+\spnewtheorem{menhde}{Mệnh đề}{\bfseries}{\itshape}
+\spnewtheorem{bode}{Bổ đề}{\bfseries}{\itshape}
+\let\proof\relax\let\endproof\relax
+\newenvironment{proof}{\par\addvspace{4pt}\noindent{\itshape Chứng minh.}\enspace\ignorespaces}%
+  {\qed\par\addvspace{4pt}}
+
+% ---- Giả mã: khung kẻ trên/dưới kiểu "Algorithm" ----
+\newcounter{thuattoan}
+\newcommand{\kw}[1]{\textbf{#1}}
+\newcommand{\cmt}[1]{\hfill{\color{black!60}\small\(\triangleright\) #1}}
+\newtcolorbox{giama}[1]{enhanced,breakable,sharp corners,colback=white,colframe=black,
+  boxrule=0pt,toprule=0.8pt,bottomrule=0.8pt,titlerule=0.4pt,
+  colbacktitle=white,coltitle=black,fonttitle=\small,left=0pt,right=0pt,top=2pt,bottom=2pt,
+  boxsep=2pt,before upper={\small},
+  title={\refstepcounter{thuattoan}\textbf{Thuật toán \thethuattoan.} #1}}
+\newenvironment{lenh}{\begin{tabbing}\hspace*{1.2em}\=\hspace*{1.2em}\=\hspace*{1.2em}\=\hspace*{1.2em}\=\hspace*{1.2em}\=\kill}{\end{tabbing}}
+
+% ---- Hộp ghi chú ----
+\newtcolorbox{ghichu}[1][]{sharp corners,colback=black!3,colframe=black!60,boxrule=0.4pt,
+  left=5pt,right=5pt,top=3pt,bottom=3pt,fonttitle=\bfseries\small,coltitle=black,
+  colbacktitle=black!10,#1}
+
+% ---- Bảng sinh tự động: co lại nếu rộng hơn khổ chữ ----
+\newcommand{\bang}[1]{\begin{adjustbox}{max width=\linewidth}\input{#1}\end{adjustbox}}
+
+\newcommand{\ED}{\mathrm{ED}}
+\newcommand{\WER}{\mathrm{WER}}
+\newcommand{\CER}{\mathrm{CER}}
+
+% ---- Thông tin nhóm (điền trước khi nộp) ----
+\newcommand{\nhom}{3}
+
+\input{tables/numbers.tex}
+
+\begin{document}
+\def\andname{và}\def\lastandname{\texorpdfstring{\unskip{} và}{ và}}
+
+\title{Các khái niệm cơ bản về thuật toán\texorpdfstring{\\}{} và các phương pháp thiết kế thuật toán%
+  \thanks{Bài tập 1, môn Toán rời rạc và Thuật toán. Giảng viên: PGS.TS Nguyễn Thị Hồng Minh.
+  Lớp Cao học Khoa học dữ liệu (KHDL), Khóa QH2026. Hà Nội, tháng 12/2026.}}
+\subtitle{Giải bài toán bằng thuật toán, phương pháp quay lui,\texorpdfstring{\\}{} và khoảng cách soạn thảo
+  trên dữ liệu nhận dạng tiếng nói thật}
+\titlerunning{Thuật toán và các phương pháp thiết kế thuật toán}
+
+\author{Hoàng Kim Giáp \and Nguyễn Thị Giang \and
+        Đỗ Thảo Giang \and Nguyễn Thị Thu Huệ}
+\authorrunning{Nhóm \nhom}
+\institute{Nhóm \nhom, lớp KHDL QH2026 -- Trường Đại học Khoa học Tự nhiên, Đại học Quốc gia Hà Nội}
+
+\maketitle
+
+\begin{abstract}
+Báo cáo trình bày ba nội dung của Bài tập 1. \emph{Thứ nhất}, nhóm hệ thống hóa quy trình giải
+bài toán bằng thuật toán: phát biểu bài toán, mô hình hóa, thiết kế, chứng minh tính đúng, đánh
+giá độ phức tạp, cài đặt và thực nghiệm; đồng thời nêu các giới hạn của tính toán.
+\emph{Thứ hai}, nhóm trình bày phương pháp quay lui: lược đồ tổng quát, chứng minh tính đúng và
+đầy đủ, đánh giá độ phức tạp, minh họa bằng bài toán Tổng tập con, và ứng dụng trong khai phá tập
+phổ biến và chọn đặc trưng. \emph{Thứ ba}, nhóm giải bài toán thực tiễn: tính tỉ lệ lỗi từ (WER)
+của hệ nhận dạng tiếng nói, quy về bài toán khoảng cách soạn thảo. Sáu thuật toán, từ đệ quy thuần
+tới quy hoạch động dải hẹp và bit-parallel, được cài đặt, chứng minh và so sánh; năm thuật toán
+chạy được trên dữ liệu thật được dùng để chấm $\numNUtt$ câu của LibriSpeech, với giả thuyết của
+hai mô hình Whisper. Năm thuật toán
+cho cùng số lỗi tới từng đơn vị (WER $\numWerTiny\%$ và $\numWerBase\%$), nhưng thời gian chạy
+chênh nhau tới hàng nghìn lần và bộ nhớ còn chênh nhiều hơn. Thực nghiệm xác nhận các dự báo lý thuyết, đồng thời chỉ ra những hằng số
+mà phân tích tiệm cận bỏ qua.\footnote{Mã nguồn, dữ liệu đã xử lý và lệnh tái lập toàn bộ kết
+quả (\texttt{make all}) nằm trong thư mục \texttt{code/} đi kèm báo cáo; xem \texttt{README.md}.}
+
+\keywords{Thuật toán \and Quay lui \and Quy hoạch động \and Khoảng cách soạn thảo \and
+Tỉ lệ lỗi từ (WER).}
+\end{abstract}
+
+\input{sections/bai1}
+\input{sections/bai2}
+\input{sections/bai3}
+
+\clearpage
+\section*{Phân công công việc}
+{\small
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{2.9cm}>{\raggedright\arraybackslash}Xr@{}}
+  \toprule
+  Thành viên & Nội dung phụ trách & Đóng góp \\
+  \midrule
+  Hoàng Kim Giáp\newline(trưởng nhóm) & Lập kế hoạch, phân công và điều phối nhóm. Bài~3: thiết kế
+    và cài đặt sáu thuật toán khoảng cách soạn thảo, sinh giả thuyết Whisper, xây dựng và chạy các
+    thực nghiệm. Tổng hợp, biên tập báo cáo LaTeX và rà soát bản cuối. & 34\% \\
+  \addlinespace
+  Nguyễn Thị Giang & Bài~1: quy trình giải bài toán bằng thuật toán, giới hạn của tính toán, góc
+    nhìn khoa học dữ liệu. Bài~3: mục Dữ liệu (LibriSpeech, chuẩn hóa văn bản) và mục Thảo luận,
+    khuyến nghị. & 22\% \\
+  \addlinespace
+  Đỗ Thảo Giang & Bài~2: lược đồ quay lui, chứng minh tính đúng, đánh giá độ phức tạp; cài đặt,
+    chạy tay và thực nghiệm Subset Sum; ứng dụng trong khoa học dữ liệu. & 22\% \\
+  \addlinespace
+  Nguyễn Thị Thu Huệ & Bài~3: mô hình hóa, công thức truy hồi và các chứng minh (Mệnh đề~2,
+    Bổ đề~2); bộ kiểm thử tính đúng; phân tích lỗi S/D/I của hai mô hình. Tài liệu tham khảo. & 22\% \\
+  \bottomrule
+\end{tabularx}}
+
+\input{sections/ai_usage}
+
+\bibliographystyle{splncs04}
+\bibliography{refs}
+
+\end{document}

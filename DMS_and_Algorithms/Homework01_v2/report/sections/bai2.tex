@@ -1,0 +1,341 @@
+% =====================================================================
+\section{Bài 2. Phương pháp thiết kế thuật toán: Quay lui}
+\label{sec:bai2}
+% =====================================================================
+
+\subsection{Ý tưởng}
+
+Quay lui là một trong các phương pháp thiết kế thuật toán của học phần~\cite{minh_slides}.
+Nhiều bài toán tổ hợp yêu cầu tìm (một, tất cả, hoặc tốt nhất) các cấu hình thỏa mãn một tập
+ràng buộc, trong đó mỗi cấu hình là một vector
+\[
+  x=(x_1,x_2,\dots,x_n),\qquad x_i\in S_i,\ |S_i|<\infty .
+\]
+\emph{Vét cạn} sinh ra toàn bộ $|S_1|\cdot|S_2|\cdots|S_n|$ cấu hình rồi kiểm tra từng cái.
+\emph{Quay lui} (backtracking) xây dựng cấu hình \emph{từng thành phần một}. Tại bước $i$, với
+nghiệm bộ phận $(x_1,\dots,x_{i-1})$ đã có, ta lần lượt \emph{thử} từng giá trị $v\in S_i$:
+\begin{itemize}
+  \item nếu $v$ \emph{được chấp nhận} (chưa vi phạm ràng buộc và còn có thể dẫn tới nghiệm),
+        gán $x_i:=v$ rồi đi tiếp sang bước $i+1$;
+  \item khi bước $i+1$ đã thử hết khả năng, ta \emph{quay lui}: hủy việc gán $x_i:=v$, khôi phục
+        trạng thái và thử giá trị kế tiếp của $S_i$.
+\end{itemize}
+Điểm mấu chốt là \textbf{không đi tiếp trên một nghiệm bộ phận đã chắc chắn hỏng}. Toàn bộ các
+cấu hình có phần đầu là nghiệm bộ phận đó bị loại cùng lúc. Quá trình này tương đương với
+\emph{duyệt theo chiều sâu} (DFS) trên \emph{cây không gian trạng thái}: gốc là nghiệm rỗng, nút
+ở độ sâu $i$ là một nghiệm bộ phận độ dài $i$, các con của nó ứng với các giá trị thử cho
+$x_{i+1}$.
+
+\subsection{Lược đồ tổng quát}
+
+Ký hiệu:
+\begin{itemize}
+  \item $\mathrm{Accept}(x_1,\dots,x_{i-1},v)$: giá trị $v$ có thể gán cho $x_i$ (thỏa các
+        ràng buộc liên quan tới $i$ thành phần đầu);
+  \item $\mathrm{Promising}(x_1,\dots,x_i)$: \emph{điều kiện cắt nhánh}. Khi nó sai, chắc chắn
+        không thể mở rộng $(x_1,\dots,x_i)$ thành nghiệm. Đây là điều kiện tùy chọn; bỏ nó đi
+        (luôn trả về đúng) thì thuật toán vẫn đúng nhưng chậm hơn;
+  \item $\mathrm{IsSolution}(x_1,\dots,x_i)$: kiểm tra một cấu hình đã hoàn chỉnh.
+\end{itemize}
+
+\begin{giama}{Lược đồ quay lui – liệt kê mọi nghiệm}
+\begin{lenh}
+\kw{procedure} Try($i$) \cmt{đã có nghiệm bộ phận $x_1,\dots,x_{i-1}$}\\
+\>\kw{for} \kw{each} $v\in S_i$ \kw{do}\\
+\>\>\kw{if} Accept($x_1,\dots,x_{i-1},v$) \kw{then}\\
+\>\>\>$x_i\gets v$; \ Ghi nhận trạng thái \cmt{cập nhật cấu trúc phụ trợ}\\
+\>\>\>\kw{if} $i=n$ \kw{then}\\
+\>\>\>\>\kw{if} IsSolution($x$) \kw{then} Output($x$)\\
+\>\>\>\kw{else if} Promising($x_1,\dots,x_i$) \kw{then}\\
+\>\>\>\>Try($i+1$)\\
+\>\>\>Hủy ghi nhận trạng thái \cmt{quay lui}\\
+\kw{end}\\[2pt]
+\kw{Gọi:} Try(1)
+\end{lenh}
+\end{giama}
+
+Lược đồ có ba biến thể thường gặp:
+\begin{itemize}
+  \item \textbf{Liệt kê mọi nghiệm}: như trên.
+  \item \textbf{Tìm một nghiệm}: Try trả về \texttt{true} ngay khi gặp nghiệm đầu tiên, và
+        vòng lặp dừng khi lời gọi con trả về \texttt{true}.
+  \item \textbf{Tìm nghiệm tối ưu} (xét bài toán cực tiểu hóa $f$): lưu nghiệm tốt nhất hiện có
+        $x^\ast$ với giá trị $f^\ast$. Điều kiện Promising được thay bằng \emph{cận}: nhánh có cận
+        dưới $\ge f^\ast$ thì bị cắt. Đây chính là phương pháp \emph{nhánh cận}.
+\end{itemize}
+
+\subsection{Chứng minh tính đúng}
+
+Ta chứng minh lược đồ liệt kê \emph{đúng và đủ mọi nghiệm, mỗi nghiệm đúng một lần} và
+\emph{luôn dừng}, với hai giả thiết về các hàm do người dùng cung cấp:
+
+\begin{enumerate}[label=(G\arabic*)]
+  \item \textbf{Accept an toàn}: nếu $(x_1,\dots,x_{i-1},v)$ là phần đầu của một nghiệm
+        thì $\mathrm{Accept}(x_1,\dots,x_{i-1},v)$ đúng.
+  \item \textbf{Promising an toàn}: nếu $(x_1,\dots,x_i)$ là phần đầu của một nghiệm thì
+        $\mathrm{Promising}(x_1,\dots,x_i)$ đúng. Nói cách khác, chỉ những nhánh chắc chắn không
+        chứa nghiệm mới bị cắt.
+\end{enumerate}
+Ngoài ra, các thao tác ``ghi nhận'' và ``hủy ghi nhận'' phải là nghịch đảo của nhau.
+
+\begin{bode}[Bất biến khôi phục]\label{bd:khoiphuc}
+Nếu lời gọi Try($i$) bắt đầu với trạng thái $\sigma$ (gồm $x_1,\dots,x_{i-1}$ và các cấu trúc phụ
+trợ) thì khi Try($i$) kết thúc, trạng thái lại đúng bằng $\sigma$.
+\end{bode}
+\begin{proof}
+Quy nạp lùi theo $i$. Mỗi lần lặp của vòng \kw{for}: nếu Accept sai thì không làm gì; nếu đúng thì
+ghi nhận, (có thể) gọi Try($i+1$), rồi hủy ghi nhận. Theo giả thiết quy nạp, Try($i+1$) trả lại
+đúng trạng thái nó nhận. Vì hủy ghi nhận là nghịch đảo của ghi nhận nên cuối mỗi lần lặp trạng thái
+trở về $\sigma$. Trường hợp cơ sở $i=n$ không có lời gọi đệ quy.
+\end{proof}
+
+\begin{menhde}[Tính đúng của lược đồ]\label{md:qlui}
+Với các giả thiết (G1), (G2), lời gọi Try(1):
+(a) dừng sau hữu hạn bước;
+(b) chỉ xuất ra các nghiệm (đúng đắn);
+(c) xuất ra mọi nghiệm (đầy đủ);
+(d) không xuất nghiệm nào hai lần.
+\end{menhde}
+\begin{proof}
+\textbf{(a) Dừng.} Mỗi lời gọi đệ quy tăng $i$ thêm 1 và không có lời gọi khi $i=n$, nên độ sâu
+đệ quy không quá $n$. Mỗi lời gọi lặp hữu hạn lần ($|S_i|<\infty$). Vậy cây lời gọi là cây hữu hạn
+có không quá $1+\sum_{k=1}^{n}\prod_{j\le k}|S_j|$ nút.
+
+\textbf{(b) Đúng đắn.} Output chỉ được gọi khi $i=n$ và IsSolution($x$) đúng.
+
+\textbf{(c) Đầy đủ.} Ta chứng minh bằng quy nạp lùi theo $i$ khẳng định sau: \emph{nếu Try($i$)
+được gọi với $(x_1,\dots,x_{i-1})$ là phần đầu của một nghiệm $y$, thì Try($i$) xuất ra $y$}.
+Vì $y$ là nghiệm nên $y_i\in S_i$, và vòng \kw{for} sẽ đến lượt $v=y_i$. Theo Bổ
+đề~\ref{bd:khoiphuc}, các lần lặp trước đó không làm thay đổi $(x_1,\dots,x_{i-1})$, nên lúc này
+nghiệm bộ phận vẫn là $(y_1,\dots,y_{i-1})$. Theo (G1), Accept đúng, nên ta gán $x_i:=y_i$. Nếu
+$i=n$ thì $x=y$ là nghiệm và được xuất ra. Nếu $i<n$ thì theo (G2), Promising$(y_1,\dots,y_i)$
+đúng, nên Try($i+1$) được gọi với phần đầu của $y$. Theo giả thiết quy nạp, lời gọi đó xuất ra
+$y$. Áp dụng khẳng định với $i=1$ (phần đầu rỗng là phần đầu của mọi nghiệm) ta có điều cần chứng
+minh.
+
+\textbf{(d) Không trùng lặp.} Mỗi lần Output ứng với một lá của cây lời gọi, tức một đường đi
+từ gốc. Hai lá khác nhau thì đường đi tách ra ở một nút nào đó, tại đó hai nhánh gán cho cùng một
+$x_k$ hai giá trị khác nhau (các phần tử của $S_k$ được duyệt mỗi phần tử một lần). Do đó hai
+cấu hình xuất ra khác nhau.
+\end{proof}
+
+\subsection{Đánh giá độ phức tạp}
+
+Gọi $N$ là số nút của cây tìm kiếm thực sự được thăm, và $c(\cdot)$ là chi phí xử lý tại một nút
+(Accept, Promising, ghi nhận, hủy ghi nhận). Khi đó
+\[
+  T = \sum_{\text{nút } u\text{ được thăm}} c(u) \;\le\; N\cdot\max_u c(u),
+  \qquad
+  N \;\le\; 1+\sum_{k=1}^{n}\prod_{j=1}^{k}|S_j| .
+\]
+\begin{itemize}
+  \item \textbf{Trường hợp xấu nhất} (không cắt được nhánh nào) là kích thước của toàn bộ cây.
+        Với $|S_j|=2$ (chọn hoặc không chọn), $N=2^{n+1}-1=\Theta(2^n)$. Với các bài toán hoán
+        vị (xếp hậu, người du lịch) thì $N=\Theta(n!)$. Quay lui \emph{không} cải thiện độ phức
+        tạp trong trường hợp xấu nhất so với vét cạn. Nó chỉ cải thiện \emph{thực tế}, nhờ cắt bớt
+        các nhánh.
+  \item \textbf{Chặn dưới theo đầu ra}: khi liệt kê mọi nghiệm thì $T=\Omega(\#\text{nghiệm}\cdot n)$,
+        vì mỗi nghiệm phải được in ra.
+  \item \textbf{Bộ nhớ}: chỉ cần lưu đường đi hiện tại từ gốc, tức $O(n)$ cộng với các cấu trúc
+        phụ trợ. Đây là ưu điểm lớn so với các phương pháp phải lưu toàn bộ tầng (BFS) hay bảng
+        (quy hoạch động).
+  \item \textbf{Hiệu quả cắt nhánh} phụ thuộc mạnh vào dữ liệu và vào \emph{thứ tự} thử. Vì vậy
+        người ta thường đo bằng thực nghiệm, hoặc ước lượng kích thước cây bằng phương pháp
+        Monte Carlo của Knuth~\cite{knuth1975}: đi một đường ngẫu nhiên từ gốc, ở mỗi nút chọn
+        ngẫu nhiên một con, rồi lấy $\hat N=1+d_1+d_1d_2+\cdots$, với $d_k$ là số con của nút
+        được chọn ở độ sâu $k-1$ (gốc ở độ sâu 0). Đây là ước lượng không chệch của $N$.
+\end{itemize}
+
+\subsection{Minh họa: bài toán Tổng tập con (Subset Sum)}
+
+\paragraph{Phát biểu.} Cho $n$ số nguyên dương $w_1,\dots,w_n$ và số $T$. Liệt kê mọi tập con
+có tổng đúng bằng $T$. Bài toán quyết định tương ứng (``có tồn tại tập con không?'') là
+$\mathrm{NP}$-đầy đủ, nên khó hy vọng có thuật toán đa thức theo $n$ và $\log T$. (Quy hoạch động
+theo tổng giải bài toán quyết định trong $O(nT)$, nhưng đó là thời gian \emph{giả đa thức}: $T$ có
+thể lớn theo hàm mũ của số bit biểu diễn nó. Hơn nữa, bài toán \emph{liệt kê} có thể có số nghiệm
+hàm mũ, nên duyệt có cắt nhánh là cách tiếp cận tự nhiên.)
+
+\paragraph{Mô hình hóa.} Nghiệm là $x\in\{0,1\}^n$ với $x_i=1$ nghĩa là chọn $w_i$. Ràng buộc
+là $\sum_i w_ix_i=T$. Ta sắp $w$ giảm dần và dùng hai đại lượng phụ trợ: $s=\sum_{j<i}w_jx_j$
+(tổng đã chọn) và $\mathrm{rest}_i=\sum_{j\ge i}w_j$ (tính trước, $O(n)$).
+
+\paragraph{Điều kiện chấp nhận và cắt nhánh.}
+\begin{itemize}
+  \item Accept($x_i=1$) $\iff s+w_i\le T$. Điều kiện này an toàn (G1) vì mọi $w$ đều dương: nếu
+        $s+w_i>T$ thì mọi phần mở rộng đều có tổng $>T$.
+  \item Promising$\iff s+\mathrm{rest}_i\ge T$. Điều kiện này an toàn (G2): nếu nó sai, tức
+        $s+\mathrm{rest}_i<T$, thì kể cả chọn hết các phần tử còn lại cũng không đạt tới $T$.
+  \item Nếu $s=T$ thì cách mở rộng hợp lệ duy nhất là không chọn thêm phần tử nào (do $w>0$).
+        Ta ghi nhận nghiệm và dừng nhánh ngay, tránh đi hết các tầng còn lại.
+\end{itemize}
+
+\begin{giama}{SubsetSum – quay lui có cắt nhánh}
+\begin{lenh}
+\kw{procedure} Try($i$, $s$)\\
+\>\kw{if} $s=T$ \kw{then} Output($x_1..x_{i-1}$, các $x$ còn lại $=0$); \kw{return}\\
+\>\kw{if} $i>n$ \kw{or} $s+\mathrm{rest}_i<T$ \kw{then return} \cmt{cắt nhánh}\\
+\>\kw{if} $s+w_i\le T$ \kw{then} \cmt{thử $x_i=1$}\\
+\>\>$x_i\gets1$; \ Try($i+1$, $s+w_i$); \ $x_i\gets0$ \cmt{quay lui}\\
+\>Try($i+1$, $s$) \cmt{thử $x_i=0$}\\
+\kw{end}\\[2pt]
+\kw{Gọi:} sắp $w$ giảm dần; tính $\mathrm{rest}$; Try($1$, $0$)
+\end{lenh}
+\end{giama}
+
+\paragraph{Ví dụ minh họa.} Với $w=(7,5,4,3,2)$ và $T=10$, cây tìm kiếm trong
+Hình~\ref{fig:cayql} chỉ có 17 nút, so với $2^6-1=63$ nút của cây đầy đủ, và tìm được đúng hai
+nghiệm $\{7,3\}$ và $\{5,3,2\}$. Cây này được vẽ theo đúng vết chạy của chương trình
+\texttt{code/backtracking/subset\_sum.py}.
+
+\begin{figure}[ht]
+\centering
+\begin{forest}
+  for tree={draw,rounded corners=2pt,font=\footnotesize,inner sep=2.5pt,minimum width=8mm,
+            l sep=10mm,s sep=12mm,edge={-{Stealth[length=1.5mm]},gray!70!black}},
+  ok/.style={fill=green!15,draw=green!50!black,thick},
+  cut/.style={fill=red!8,draw=red!60!black,dashed},
+  [{$s{=}0$}
+    [{$7$},edge label={node[midway,left,font=\scriptsize]{$+7$}}
+      [{$7$},edge label={node[midway,left,font=\scriptsize]{bỏ 5}}
+        [{$7$},edge label={node[midway,left,font=\scriptsize]{bỏ 4}}
+          [{$10$},ok,edge label={node[midway,left,font=\scriptsize]{$+3$}}]
+          [{$7$},cut,edge label={node[midway,right,font=\scriptsize]{bỏ 3}}]
+        ]
+      ]
+    ]
+    [{$0$},edge label={node[midway,right,font=\scriptsize]{bỏ 7}}
+      [{$5$},edge label={node[midway,left,font=\scriptsize]{$+5$}}
+        [{$9$},edge label={node[midway,left,font=\scriptsize]{$+4$}}
+          [{$9$},edge label={node[midway,left,font=\scriptsize]{bỏ 3}}
+            [{$9$},cut,edge label={node[midway,left,font=\scriptsize]{bỏ 2}}]
+          ]
+        ]
+        [{$5$},edge label={node[midway,right,font=\scriptsize]{bỏ 4}}
+          [{$8$},edge label={node[midway,left,font=\scriptsize]{$+3$}}
+            [{$10$},ok,edge label={node[midway,left,font=\scriptsize]{$+2$}}]
+            [{$8$},cut,edge label={node[midway,right,font=\scriptsize]{bỏ 2}}]
+          ]
+          [{$5$},cut,edge label={node[midway,right,font=\scriptsize]{bỏ 3}}]
+        ]
+      ]
+      [{$0$},cut,edge label={node[midway,right,font=\scriptsize]{bỏ 5}}]
+    ]
+  ]
+\end{forest}
+\caption{Cây quay lui cho $w=(7,5,4,3,2)$, $T=10$. Mỗi nút ghi tổng $s$ hiện tại.
+Nút \textcolor{green!45!black}{viền xanh} là nghiệm; nút \textcolor{red!60!black}{nét đứt} bị cắt
+vì $s+\mathrm{rest}_i<T$ (kể cả trường hợp đã hết phần tử, $i>n$, khi đó $\mathrm{rest}_i=0$). Các nhánh ``$+5$'' dưới nút $7$, ``$+4$'' dưới nút $7$ và ``$+3$'',
+``$+2$'' dưới nút $9$ không được sinh ra vì Accept sai ($s+w_i>T$).}
+\label{fig:cayql}
+\end{figure}
+
+\paragraph{Độ phức tạp.} Mỗi nút tốn $O(1)$ vì $s$ được cập nhật tăng dần và $\mathrm{rest}$ đã
+tính trước; riêng việc ghi lại một nghiệm tốn $O(n)$. Vậy $T(n)=O(N+n\cdot\#\text{nghiệm})$. Trong trường hợp xấu nhất $N=\Theta(2^n)$, cộng thêm
+$O(n\log n)$ cho bước sắp xếp. Bộ nhớ là $O(n)$.
+
+\paragraph{Thực nghiệm.} Với dữ liệu ngẫu nhiên $w_i\in[1,1000]$ và $T=\lfloor\sum w_i/2\rfloor$
+(trường hợp khó: số nghiệm lớn nhất khi $T$ ở giữa), Bảng~\ref{tab:bt} và
+Hình~\ref{fig:btnodes} so sánh số nút được thăm. Với $n\le16$, script thực nghiệm chạy cả hai phiên
+bản trên 5 bộ dữ liệu ngẫu nhiên cho mỗi $n$ và kiểm tra tự động rằng chúng cho cùng tập nghiệm. Việc cắt nhánh giảm số nút từ vài lần (khi $n$ nhỏ) tới hàng chục lần, và tỉ lệ nút còn lại có xu hướng giảm khi $n$ tăng (không giảm đều vì dữ
+liệu ngẫu nhiên). Lưu ý rằng với $n\le12$ số nghiệm trung vị bằng 0: số tập con ($2^n$) còn ít so
+với số giá trị mà tổng có thể nhận (hàng nghìn), nên phần lớn các bộ dữ liệu nhỏ trong thí nghiệm
+không có nghiệm nào. Khi đó quay lui đóng vai trò \emph{chứng minh vô nghiệm}, và vẫn phải duyệt
+hết phần cây không bị cắt. Với
+$n=\numBtMaxN$, cây đầy đủ có $\numBtFull$ nút, còn quay lui có cắt nhánh chỉ thăm
+$\numBtPruned$ nút (trung vị). Tuy vậy, số nút vẫn tăng theo hàm mũ, phù hợp với việc bài toán
+là $\mathrm{NP}$-đầy đủ: cắt nhánh làm \emph{giảm cơ số}, không làm mất tính hàm mũ.
+
+\begin{table}[ht]
+\centering\small
+\caption{Số nút được thăm khi liệt kê mọi tập con có tổng $T=\lfloor\sum w/2\rfloor$
+(5 bộ dữ liệu ngẫu nhiên cho mỗi $n$, lấy trung vị). Với $n\le16$, vét cạn được chạy thật và số nút đo được đúng bằng $2^{n+1}-1$; với $n>16$, cột này tính theo công thức.}
+\label{tab:bt}
+\bang{tables/backtracking.tex}
+\end{table}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.75\linewidth]{figures/backtracking_nodes.pdf}
+\caption{Số nút được thăm theo $n$ (thang log). Cả hai đường đều gần thẳng, tức là tăng theo
+hàm mũ, nhưng độ dốc của đường có cắt nhánh nhỏ hơn.}
+\label{fig:btnodes}
+\end{figure}
+
+\subsection{Ứng dụng trong Khoa học dữ liệu}
+
+\paragraph{Khai phá tập phổ biến (frequent itemset mining).}
+Cho cơ sở dữ liệu giao dịch (ví dụ giỏ hàng) và ngưỡng hỗ trợ $\theta$, cần liệt kê mọi tập mặt
+hàng $X$ xuất hiện trong ít nhất $\theta$ giao dịch. Đây là bước nền tảng để tìm luật kết hợp
+``mua $A$ thì mua $B$''. Các thuật toán duyệt theo chiều sâu như Eclat~\cite{zaki2000} chính là
+quay lui: sắp các mặt hàng theo một thứ tự cố định, nghiệm bộ phận là một tập $X$, bước tiếp
+theo là thử thêm một mặt hàng đứng sau mặt hàng cuối của $X$. Điều kiện cắt nhánh là
+$\mathrm{support}(X)<\theta$. Nó an toàn (G2) nhờ \emph{tính chất phản đơn điệu}: nếu
+$X\subseteq Y$ thì $\mathrm{support}(Y)\le\mathrm{support}(X)$, nên mọi tập mở rộng của một tập
+không phổ biến cũng không phổ biến. Vì vậy Mệnh đề~\ref{md:qlui} áp dụng trực tiếp, và thuật toán
+liệt kê đúng, đủ mọi tập phổ biến. Thứ tự duyệt cố định bảo đảm mỗi tập chỉ sinh một lần (phần (d)).
+\begin{giama}{Eclat (dạng quay lui)}
+\begin{lenh}
+\kw{procedure} Mine($X$, $\mathcal{C}$) \cmt{$\mathcal C$: các mặt hàng còn có thể thêm, kèm tid-list}\\
+\>\kw{for each} $a\in\mathcal C$ theo thứ tự \kw{do}\\
+\>\>$Y\gets X\cup\{a\}$; \ $\mathrm{tid}(Y)\gets\mathrm{tid}(X)\cap\mathrm{tid}(a)$\\
+\>\>\kw{if} $|\mathrm{tid}(Y)|\ge\theta$ \kw{then} \cmt{Accept + Promising}\\
+\>\>\>Output($Y$)\\
+\>\>\>Mine($Y$, $\{b\in\mathcal C: b \text{ sau } a\}$)\\
+\kw{end}
+\end{lenh}
+\end{giama}
+
+\paragraph{Chọn tập con đặc trưng tốt nhất (best-subset selection).}
+Trong hồi quy tuyến tính, chọn $k$ trong $p$ đặc trưng sao cho tổng bình phương sai số (RSS) nhỏ
+nhất là bài toán $\mathrm{NP}$-khó, với $\binom pk$ cấu hình. Thuật toán \emph{leaps and bounds}
+của Furnival và Wilson~\cite{furnival1974}, được dùng trong gói \texttt{leaps} của R, là quay lui
+kết hợp cận: RSS không tăng khi thêm biến, nên RSS của tập \emph{lớn nhất} trong một nhánh là cận
+dưới cho cả nhánh, và nhánh có cận dưới không tốt hơn nghiệm hiện có thì bị cắt. Nhờ vậy, có thể
+tìm tập con tối ưu \emph{chính xác} khi $p$ vào khoảng vài chục, thay vì phải dùng các heuristic
+như forward/backward stepwise vốn không bảo đảm tối ưu.
+
+\paragraph{Các ứng dụng khác.}
+Bài toán thỏa mãn ràng buộc (xếp lịch phòng học, phân ca), làm sạch dữ liệu theo ràng buộc toàn
+vẹn, học cây quyết định tối ưu (các thuật toán DL8.5~\cite{aglin2020} và MurTree~\cite{demirovic2022}
+duyệt theo chiều sâu kèm cắt nhánh),
+và giải mã có ràng buộc trong xử lý ngôn ngữ tự nhiên.
+
+\subsection{Từ quay lui đến quy hoạch động: cầu nối sang Bài 3}
+
+Công thức truy hồi của khoảng cách soạn thảo (mục~\ref{sec:bai3}) có thể đọc như một thủ tục quay
+lui: để biến $r_{1..i}$ thành $h_{1..j}$, ta \emph{thử} ba lựa chọn cho phần tử cuối (xóa $r_i$,
+chèn $h_j$, hoặc khớp/thay $r_i$ bằng $h_j$), giải bài toán con, rồi quay lui để thử lựa chọn kế
+tiếp. Cây tìm kiếm có bậc 3 và độ sâu tới $n+m$, nên số lời gọi tăng theo hàm mũ (số Delannoy,
+$\approx(3+2\sqrt2)^n$ khi $n=m$). Thực nghiệm ở mục~\ref{sec:naive} (phần \emph{Đệ quy thuần so với đệ quy có ghi nhớ}) cho thấy mỗi lần tăng $n$
+thêm 1, số lời gọi tăng khoảng $\numNaiveGrowth$ lần.
+
+Điểm khác với Subset Sum là cây này có \textbf{các bài toán con trùng lặp}: chỉ có
+$(n+1)(m+1)$ cặp $(i,j)$ khác nhau, nhưng mỗi cặp xuất hiện ở rất nhiều nút. Khi đó ta không cần
+cắt nhánh mà \emph{ghi nhớ} kết quả: mỗi cặp $(i,j)$ chỉ giải một lần. Cây quay lui hàm mũ trở
+thành một đồ thị có $O(nm)$ đỉnh, và đó chính là quy hoạch động. Như vậy, quay lui là cách
+\emph{nghĩ ra} công thức truy hồi, còn việc nhận ra cấu trúc con trùng lặp quyết định ta có thể
+thoát khỏi thời gian hàm mũ hay không.
+
+\subsection{Nhận xét}
+
+Bảng~\ref{tab:uunhuoc} tóm tắt ưu điểm và hạn chế của phương pháp quay lui.
+
+\begin{table}[ht]
+\centering
+\caption{Ưu điểm và hạn chế của phương pháp quay lui.}
+\label{tab:uunhuoc}
+\small
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Ưu điểm} & \textbf{Hạn chế} \\
+\midrule
+Lược đồ đơn giản, áp dụng được cho rất nhiều bài toán tổ hợp; dễ chứng minh đúng (chỉ cần chứng
+minh các điều kiện cắt là an toàn). &
+Thời gian xấu nhất vẫn là hàm mũ hoặc giai thừa. \\
+Bộ nhớ chỉ $O(n)$; liệt kê được mọi nghiệm, tìm được nghiệm tối ưu chính xác. &
+Hiệu quả phụ thuộc mạnh vào chất lượng cắt nhánh và thứ tự thử, khó dự đoán trước. \\
+Dễ mở rộng thành nhánh cận (tối ưu) hoặc kết hợp ghi nhớ (quy hoạch động). &
+Không khai thác các bài toán con trùng lặp; khi có chúng, quy hoạch động tốt hơn hẳn. \\
+\bottomrule
+\end{tabularx}
+\end{table}

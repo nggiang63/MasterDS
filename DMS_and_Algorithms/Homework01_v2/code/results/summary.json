@@ -1,0 +1,112 @@
+{
+  "machine": {
+    "python": "3.13.15",
+    "os": "Linux 5.15.0-203-generic",
+    "cpu": "INTEL(R) XEON(R) PLATINUM 8558",
+    "numpy": "2.5.3",
+    "pandas": "3.0.6",
+    "git": "git version 2.43.0"
+  },
+  "quick": false,
+  "n_utt": 2620,
+  "n_spk": 40,
+  "n_chapter": 87,
+  "ref_words": 53027,
+  "ref_chars": 280687,
+  "max_words": 96,
+  "mean_words": 20.239312977099235,
+  "wer_tiny": 0.05651837743036566,
+  "cer_tiny": 0.021878462486684458,
+  "wer_base": 0.042657514096592304,
+  "cer_base": 0.0168158838848967,
+  "corpus_time": {
+    "memo_topdown": {
+      "word": 2.3250663219951093,
+      "char": 47.96519510401413
+    },
+    "dp_bottomup": {
+      "word": 0.24576331302523613,
+      "char": 6.3025455619208515
+    },
+    "dp_two_rows": {
+      "word": 0.2119128000922501,
+      "char": 6.195572216063738
+    },
+    "banded_doubling": {
+      "word": 0.11846841778606176,
+      "char": 1.131280881818384
+    },
+    "myers_bitparallel": {
+      "word": 0.047073992900550365,
+      "char": 0.29950086679309607
+    }
+  },
+  "slopes": {
+    "memo_topdown": 2.2069472701210895,
+    "dp_bottomup": 2.139104505834906,
+    "dp_two_rows": 2.2095292046948596,
+    "banded_doubling": 2.040016997825679,
+    "myers_bitparallel": 1.2959285375091805
+  },
+  "max_n": 3220,
+  "d_at_max": 150,
+  "naive_per_call_us": 0.16513493671754878,
+  "naive_calls20": 390815720696161.0,
+  "naive_years20": 2.0450645583119047,
+  "naive_max_n": 9,
+  "naive_max_calls": 2193844,
+  "naive_max_seconds": 0.3622802901081741,
+  "naive_growth": 5.503970215232079,
+  "mem_max_n": 1606,
+  "mem_peak_kib": {
+    "memo_topdown": 350246.197265625,
+    "dp_bottomup": 79256.421875,
+    "dp_two_rows": 112.93359375,
+    "banded_doubling": 2.8515625,
+    "myers_bitparallel": 129.70703125
+  },
+  "dist_n": 2039,
+  "dist_real": {
+    "tiny": {
+      "n": 2039,
+      "d": 76,
+      "speed_band": 3.528111522411243,
+      "speed_myers": 219.3491520879335
+    },
+    "base": {
+      "n": 2039,
+      "d": 54,
+      "speed_band": 6.85032532194305,
+      "speed_myers": 221.67597734412607
+    }
+  },
+  "crossover_rate": 0.4,
+  "speedup_banded_low": 46.073364499686306,
+  "speedup_banded_high": 0.5957817562611124,
+  "speedup_myers": 221.9679781355456,
+  "sdi_tiny": {
+    "C": 50433,
+    "S": 2216,
+    "D": 378,
+    "I": 403
+  },
+  "zero_wer_tiny": 0.5110687022900763,
+  "sdi_base": {
+    "C": 51036,
+    "S": 1608,
+    "D": 383,
+    "I": 271
+  },
+  "zero_wer_base": 0.5938931297709924,
+  "align_example": {
+    "id": "4970-29095-0030",
+    "model": "tiny",
+    "distance": 4,
+    "n": 11
+  },
+  "bt_max_n": 22,
+  "bt_full": 8388607,
+  "bt_pruned": 250100,
+  "band_ratio_20": 0.9698025743245309,
+  "band_ratio_40": 1.6784669713211753
+}

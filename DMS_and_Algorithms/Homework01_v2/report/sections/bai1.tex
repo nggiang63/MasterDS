@@ -1,0 +1,207 @@
+% =====================================================================
+\section{Bài 1. Lý thuyết thuật toán: Giải bài toán bằng thuật toán}
+\label{sec:bai1}
+% =====================================================================
+
+\subsection{Bài toán, thuật toán và mối quan hệ giữa chúng}
+
+Tài liệu tham khảo chính của phần này là bài giảng của học phần~\cite{minh_slides} và các giáo
+trình~\cite{kleinberg2006,clrs2022}.
+Một \emph{bài toán} (theo nghĩa tính toán) được xác định bởi hai thành phần: tập các
+\emph{dữ liệu vào} hợp lệ (input, mỗi phần tử gọi là một \emph{thể hiện} của bài toán) và
+\emph{quan hệ} cho biết với mỗi dữ liệu vào thì dữ liệu ra (output) nào là chấp nhận được.
+Phát biểu ``tính tỉ lệ lỗi từ của một hệ nhận dạng tiếng nói'' chưa phải là một bài toán theo
+nghĩa này. Nó chỉ trở thành bài toán khi đã chỉ rõ: dữ liệu vào là hai dãy từ $r$ (tham chiếu)
+và $h$ (giả thuyết); dữ liệu ra là số phép chèn, xóa, thay \emph{ít nhất} để biến $r$ thành $h$,
+chia cho độ dài của $r$.
+
+\begin{dinhnghia}[Thuật toán]
+Thuật toán giải một bài toán là một dãy hữu hạn các thao tác được mô tả chính xác, sao cho
+khi thực hiện trên \emph{bất kỳ} thể hiện nào của bài toán thì sau hữu hạn bước sẽ dừng và
+cho ra một dữ liệu ra đúng theo quan hệ của bài toán.
+\end{dinhnghia}
+
+Từ định nghĩa suy ra các tính chất mà một thuật toán phải có:
+\begin{itemize}
+  \item \textbf{Tính xác định:} mỗi bước được mô tả rõ ràng, không mơ hồ; với cùng dữ liệu
+        vào, các thuật toán tất định luôn cho cùng một dãy bước thực hiện.
+  \item \textbf{Tính hữu hạn (dừng):} thuật toán kết thúc sau hữu hạn bước với mọi dữ liệu vào.
+  \item \textbf{Tính đúng:} kết quả thỏa mãn yêu cầu của bài toán với mọi dữ liệu vào hợp lệ,
+        không chỉ với các ví dụ đã thử.
+  \item \textbf{Tính tổng quát:} giải được cả lớp bài toán, không chỉ một thể hiện cụ thể.
+  \item \textbf{Tính khả thi và hiệu quả:} mỗi bước làm được bằng các thao tác sơ cấp, và tổng
+        tài nguyên (thời gian, bộ nhớ) cần dùng phải chấp nhận được.
+  \item \textbf{Có dữ liệu vào và dữ liệu ra} được xác định rõ.
+\end{itemize}
+
+Cần phân biệt ba khái niệm hay bị dùng lẫn: \emph{bài toán} (cái cần giải), \emph{thuật toán}
+(cách giải, độc lập với ngôn ngữ lập trình) và \emph{chương trình} (một cài đặt cụ thể của
+thuật toán). Một bài toán có thể có nhiều thuật toán. Ví dụ, Bài~3 trình bày sáu thuật toán
+cho cùng bài toán khoảng cách soạn thảo, với độ phức tạp khác nhau: từ hàm mũ, qua bình phương,
+tới $O(d\cdot n)$ phụ thuộc vào chính kết quả cần tính.
+Một thuật toán cũng có thể có nhiều cài đặt.
+
+\subsection{Quy trình giải bài toán bằng thuật toán}
+
+Theo nhận thức của nhóm, giải một bài toán bằng thuật toán không chỉ là ``viết code'' mà là
+một quy trình gồm nhiều bước, trong đó các bước đầu thường quyết định chất lượng của lời giải.
+Hình~\ref{fig:quytrinh} tóm tắt quy trình này.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[node distance=13mm and 5mm,
+  b/.style={draw,rounded corners=2pt,fill=blue!5,minimum height=9mm,text width=24mm,
+            align=center,font=\small},
+  a/.style={-{Stealth[length=2mm]},thick,gray!70!black},
+  fb/.style={-{Stealth[length=2mm]},thick,dashed,orange!70!black},
+  lb/.style={font=\scriptsize,fill=white,inner sep=1pt,text=orange!50!black}]
+  \node[b] (p) {1. Phát biểu\\ bài toán};
+  \node[b,right=of p] (m) {2. Mô hình hóa\\ toán học};
+  \node[b,right=of m] (d) {3. Thiết kế\\ thuật toán};
+  \node[b,right=of d] (c) {4. Chứng minh\\ tính đúng};
+  \node[b,below=of c] (x) {5. Đánh giá\\ độ phức tạp};
+  \node[b,left=of x] (i) {6. Cài đặt,\\ kiểm thử};
+  \node[b,left=of i] (e) {7. Thực nghiệm,\\ đánh giá};
+  \node[b,left=of e] (u) {8. Áp dụng,\\ cải tiến};
+  \draw[a] (p)--(m); \draw[a] (m)--(d); \draw[a] (d)--(c); \draw[a] (c)--(x);
+  \draw[a] (x)--(i); \draw[a] (i)--(e); \draw[a] (e)--(u);
+  \draw[fb] (x.north west) -- node[lb]{quá chậm} (d.south east);
+  \draw[fb] (u.north east) -- node[lb]{mô hình chưa sát} (m.south west);
+\end{tikzpicture}
+\caption{Quy trình giải bài toán bằng thuật toán. Các mũi tên nét đứt là vòng lặp cải tiến:
+khi đánh giá cho thấy thuật toán quá chậm, hoặc thực tế cho thấy mô hình chưa sát, ta quay lại
+các bước trước.}
+\label{fig:quytrinh}
+\end{figure}
+
+Dưới đây là nội dung từng bước, minh họa bằng bài toán tính WER (Bài~3).
+
+\paragraph{Bước 1 – Phát biểu bài toán.}
+Xác định chính xác dữ liệu vào, dữ liệu ra và các ràng buộc (kích thước dữ liệu, yêu cầu thời
+gian). Với WER: dữ liệu vào là $r=r_1\dots r_n$, $h=h_1\dots h_m$ (các từ đã chuẩn hóa).
+Dữ liệu ra là $\WER(r,h)=\ED(r,h)/n$, cùng với dãy phép biến đổi (alignment) để phân tích lỗi.
+Ràng buộc thực tế gồm: tập kiểm tra có hàng nghìn câu; một câu dài vài chục từ, nhưng bản ghi
+dài không phân đoạn (bài giảng, cuộc họp) có thể dài hàng chục nghìn từ.
+
+\paragraph{Bước 2 – Mô hình hóa toán học.}
+Chuyển bài toán thực tế thành một đối tượng toán học đã biết cách xử lý: đồ thị, dãy, tập hợp,
+hệ ràng buộc… Ở đây, $\ED(r,h)$ là \emph{độ dài đường đi ngắn nhất} trên một đồ thị lưới có
+hướng $(n+1)\times(m+1)$ đỉnh. Đỉnh $(i,j)$ ứng với cặp tiền tố $(r_{1..i},h_{1..j})$. Cạnh đi
+xuống là phép xóa, cạnh sang phải là phép chèn, cạnh chéo là phép khớp hoặc thay. Mô hình hóa
+tốt cho ta ngay các công cụ sẵn có. Chẳng hạn, đồ thị trên không có chu trình nên đường đi ngắn
+nhất tính được theo thứ tự tô-pô, và đó chính là quy hoạch động.
+
+\paragraph{Bước 3 – Thiết kế thuật toán.}
+Chọn \emph{phương pháp thiết kế} phù hợp với cấu trúc của mô hình: vét cạn, quay lui, nhánh cận,
+chia để trị, quy hoạch động, tham lam, hoặc các phương pháp thỏa hiệp (ngẫu nhiên, xấp xỉ,
+trực tuyến). Với khoảng cách soạn thảo, cách tự nhiên nhất là \emph{quay lui}: thử ba lựa
+chọn cho phần tử cuối rồi đệ quy. Nhận xét rằng các bài toán con bị lặp lại rất nhiều lần dẫn
+tới \emph{quy hoạch động}. Hiểu thêm rằng chỉ cần một dải hẹp quanh đường chéo khi số lỗi nhỏ
+dẫn tới thuật toán của Ukkonen. Thuật toán được mô tả bằng ngôn ngữ tự nhiên, sơ đồ khối hoặc
+\emph{giả mã}. Giả mã là cách trình bày chính trong báo cáo này vì nó chính xác mà không phụ
+thuộc ngôn ngữ lập trình.
+
+\paragraph{Bước 4 – Chứng minh tính đúng.}
+Chạy thử trên vài ví dụ chỉ có thể chỉ ra lỗi, không chứng minh được thuật toán đúng. Các kỹ
+thuật chứng minh thường dùng:
+\begin{itemize}
+  \item \emph{Quy nạp toán học}: cho thuật toán đệ quy và quy hoạch động. Ví dụ: chứng minh mọi
+        ô $D[i][j]$ của bảng đúng bằng quy nạp theo $i+j$ (Mệnh đề~\ref{md:dp} ở Bài~3).
+  \item \emph{Bất biến vòng lặp}: một khẳng định đúng trước vòng lặp, được bảo toàn qua mỗi lần
+        lặp, và khi vòng lặp kết thúc thì suy ra được kết quả.
+  \item \emph{Phản chứng} hoặc \emph{lập luận trao đổi}: thường dùng cho thuật toán tham lam.
+  \item Chứng minh \emph{tính dừng}: chỉ ra một đại lượng nguyên không âm giảm thực sự sau mỗi
+        bước, ví dụ độ sâu còn lại trên cây quay lui.
+\end{itemize}
+
+\paragraph{Bước 5 – Đánh giá độ phức tạp.}
+Đếm số phép toán cơ bản $T(n)$ và bộ nhớ $S(n)$ theo kích thước dữ liệu vào, rồi biểu diễn
+theo tốc độ tăng bằng các ký hiệu tiệm cận:
+\begin{gather*}
+  f\in O(g) \iff \exists\, c>0,\ n_0:\ f(n)\le c\,g(n)\quad \forall n\ge n_0,\\
+  f\in\Omega(g)\iff g\in O(f),\qquad \Theta(g)=O(g)\cap\Omega(g).
+\end{gather*}
+Cần phân biệt trường hợp tốt nhất, xấu nhất và trung bình (theo một phân phối dữ liệu vào).
+Đánh giá theo \emph{tham số đầu ra} đôi khi sát hơn. Ví dụ: thuật toán dải hẹp chạy trong
+$O(d\cdot\min(n,m))$, với $d$ là chính khoảng cách cần tính. Phân tích lý thuyết cho phép so
+sánh các thuật toán mà không phụ thuộc máy tính hay ngôn ngữ, và dự báo được hành vi khi dữ liệu
+lớn lên. Đây là điều mà thực nghiệm trên dữ liệu nhỏ không làm được.
+
+\paragraph{Bước 6 – Cài đặt và kiểm thử.}
+Chọn cấu trúc dữ liệu phù hợp, cài đặt thuật toán, rồi kiểm thử với các trường hợp biên (chuỗi
+rỗng, hai chuỗi trùng nhau…), dữ liệu ngẫu nhiên, và đối chiếu với một cài đặt tham chiếu đáng
+tin cậy. Trong Bài~3, các cài đặt được đối chiếu với thư viện \texttt{rapidfuzz} trên hơn một
+nghìn cặp chuỗi, và kết quả được kiểm tra theo các tiên đề của một metric.
+
+\paragraph{Bước 7 – Thực nghiệm và đánh giá.}
+Đo thời gian, bộ nhớ trên dữ liệu thật và dữ liệu có kiểm soát; đối chiếu với dự báo lý thuyết.
+Ví dụ: vẽ log-log để ước lượng số mũ của $n$. Thực nghiệm phát hiện những điều lý thuyết tiệm
+cận bỏ qua: hằng số ẩn, chi phí cấp phát bộ nhớ, giới hạn độ sâu đệ quy của ngôn ngữ…
+
+\paragraph{Bước 8 – Áp dụng và cải tiến.}
+Đưa thuật toán vào bài toán thực tế. Nếu chưa đạt yêu cầu thì quay lại các bước trước: thiết kế
+lại để giảm độ phức tạp, hoặc xem lại mô hình. Ví dụ: chuẩn hóa văn bản (``1920'' và ``nineteen
+twenty'') là vấn đề của \emph{mô hình} chứ không phải của thuật toán.
+
+\subsection{Giới hạn của việc giải bài toán bằng thuật toán}
+
+Không phải bài toán nào cũng giải được bằng thuật toán, và không phải bài toán giải được nào
+cũng giải được \emph{hiệu quả}.
+
+\begin{itemize}
+  \item \textbf{Bài toán không giải được.} Bài toán dừng (cho một chương trình $P$ và dữ liệu
+        $x$, hỏi $P$ có dừng trên $x$ không) được Turing chứng minh là không có thuật toán nào giải
+        được với mọi $(P,x)$. Phép chứng minh dùng lập luận đường chéo: nếu có thuật toán
+        $H(P,x)$ thì xây được chương trình $Q$ ``dừng khi và chỉ khi $H(Q,Q)$ nói $Q$ không dừng'',
+        dẫn tới mâu thuẫn.
+  \item \textbf{Bài toán khó (bất khả trị).} Có những bài toán giải được nhưng chỉ biết các
+        thuật toán thời gian hàm mũ. Lớp $\mathrm{P}$ gồm các bài toán quyết định giải được
+        trong thời gian đa thức. Lớp $\mathrm{NP}$ gồm các bài toán mà một lời giải đề xuất có
+        thể \emph{kiểm tra} được trong thời gian đa thức. Các bài toán $\mathrm{NP}$-đầy đủ
+        (Subset Sum, Người du lịch, Tô màu đồ thị…) là ``khó nhất'' trong $\mathrm{NP}$. Câu hỏi
+        $\mathrm{P}\overset{?}{=}\mathrm{NP}$ vẫn còn mở, và phần lớn các nhà khoa học tin rằng
+        $\mathrm{P}\neq\mathrm{NP}$.
+  \item \textbf{Đối phó với bài toán khó.} Khi phải giải bài toán $\mathrm{NP}$-khó trong thực
+        tế, ta \emph{thỏa hiệp}: chấp nhận nghiệm gần đúng (thuật toán xấp xỉ), chấp nhận xác suất
+        sai nhỏ (thuật toán ngẫu nhiên), giới hạn cấu trúc dữ liệu vào, tham số hóa, hoặc dùng
+        heuristic. Với kích thước nhỏ và vừa, quay lui có cắt nhánh tốt (Bài~2) hoặc nhánh cận
+        vẫn là lựa chọn thực dụng để tìm nghiệm chính xác.
+\end{itemize}
+
+Bài toán khoảng cách soạn thảo thuộc lớp $\mathrm{P}$: có thuật toán $O(nm)$. Tuy vậy, đã có
+kết quả chứng minh rằng không tồn tại thuật toán $O((nm)^{1-\varepsilon})$ nếu giả thuyết thời
+gian hàm mũ mạnh (SETH) đúng~\cite{backurs2015}. Vì thế các cải tiến thực tế (dải hẹp,
+bit-parallel) đều khai thác \emph{tham số} khác ($d$ nhỏ) hoặc \emph{hằng số} (độ dài từ máy),
+chứ không phá được rào cản bình phương trong trường hợp xấu nhất.
+
+\subsection{Góc nhìn từ Khoa học dữ liệu}
+
+Trong khoa học dữ liệu, ranh giới giữa ``thuật toán'' và ``mô hình học máy'' đôi khi bị làm mờ.
+Theo nhóm, có ba điểm cần lưu ý:
+\begin{enumerate}
+  \item \textbf{Mô hình học máy là đầu ra của một thuật toán.} Thuật toán huấn luyện (ví dụ
+        gradient descent) là thuật toán theo đúng định nghĩa ở trên. Nó có tính dừng, có độ phức
+        tạp, và tính đúng được phát biểu dưới dạng hội tụ hoặc cận sai số. Mô hình thu được
+        (Whisper trong Bài~3) lại là một hàm \emph{xấp xỉ}, không có ``tính đúng'' tuyệt đối.
+        Do đó cần một \emph{thuật toán đánh giá} chính xác, như phép tính WER, để đo nó.
+  \item \textbf{Dữ liệu lớn làm độ phức tạp trở thành ràng buộc cứng.} Một thuật toán $O(n^2)$
+        chạy tức thì với $n=10^3$ sẽ cần hàng giờ với $n=10^6$. Các lựa chọn trong pipeline dữ
+        liệu (so khớp chuỗi, tìm láng giềng gần, gom cụm, chọn đặc trưng) đều phải được đánh giá
+        độ phức tạp trước khi chạy trên dữ liệu thật.
+  \item \textbf{Nhiều bài toán của KHDL là bài toán tổ hợp khó}: chọn tập con đặc trưng tối ưu,
+        gom cụm $k$-means tối ưu, học cấu trúc mạng Bayes. Hiểu các phương pháp thiết kế (quay lui,
+        nhánh cận, quy hoạch động, tham lam, xấp xỉ) giúp biết khi nào có thể tìm nghiệm tối ưu và
+        khi nào phải thỏa hiệp. Hiểu chúng cũng giúp đọc đúng ý nghĩa các ``tham số'' của thư viện
+        (ví dụ: ngưỡng cắt tỉa, độ rộng chùm tìm kiếm).
+\end{enumerate}
+
+\begin{ghichu}[title={Nhận thức chung của nhóm}]
+Giải bài toán bằng thuật toán là đi từ một yêu cầu thực tế mơ hồ tới một mô hình toán học chính
+xác. Sau đó thiết kế một quy trình tính toán hữu hạn, \emph{chứng minh} được là đúng và
+\emph{ước lượng} được chi phí, rồi kiểm chứng bằng thực nghiệm. Bước mô hình hóa và việc chọn
+phương pháp thiết kế quyết định phần lớn chất lượng lời giải. Bài~3 cho thấy điều này: cùng một
+công thức truy hồi, nếu thiết kế theo kiểu quay lui thuần thì thời gian là hàm mũ, còn nếu ghi
+nhớ các bài toán con thì thời gian chỉ còn bình phương. Ngoài ra, khi số lỗi nhỏ thì chỉ cần
+tính một dải hẹp của bảng; trên giả thuyết ASR thật, cách này nhanh hơn tính cả bảng
+$\numSpeedBandTiny$--$\numSpeedBandBase$ lần.
+\end{ghichu}
